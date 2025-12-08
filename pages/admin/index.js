@@ -1,135 +1,53 @@
-import React, { useState, useEffect } from 'react';
-import {addCategory, updateCategory, deleteCategory} from '@/lib/category_fn';
-import {addItem, deleteItem} from '@/lib/items_fn';
+import React, { useState, useEffect, useRef } from 'react';
+import { db } from '@/lib/firebaseClient'; // Firebase Client import
+import { ref, onValue, push, update, remove, set } from 'firebase/database';
 import {
-    LayoutDashboard,
-    ShoppingCart,
-    Palette,
-    Menu,
-    X,
-    Trash2,
-    CheckCircle,
-    Eye,
-    Plus,
-    Edit3,
-    Server,
-    Users,
-    Activity,
-    ArrowLeft,
-    MessageSquare,
-    Globe,
-    Image as ImageIcon,
-    Star,
-    Phone,
-    Lock
+    LayoutDashboard, ShoppingCart, Palette, Menu, X, Trash2, CheckCircle, Eye,
+    Plus, Edit3, Server, Users, Activity, ArrowLeft, MessageSquare, Globe, Sparkles,
+    Image as ImageIcon, Star, Phone, Lock, Wifi, WifiOff, Bell, Monitor, Snowflake, Flame, Shield, Key,
+    ArrowUp, ArrowDown // Added Reorder Icons
 } from 'lucide-react';
-import SEOHeader from '@/components/SEOHeader'
+import SEOHeader from '@/components/SEOHeader';
 
-
-const addEditData = async (type,data) => {
-    const res = await fetch(`/api/admin/edit?type=${type}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return await res.json();
-};
-const getEditData = async (type) => {
+// --- Sound Effect (Optional) ---
+const playNotificationSound = () => {
     try {
-      const res = await fetch(`/api/get?type=${type}`);
-      
-      if (!res.ok) {
-        throw new Error('Network response was not ok');
-      }
-      const data = await res.json();
-      return data;
-    } catch (error) {
-      console.error("Error fetching creations:", error);
-    }
-};
-const deleteEditData = async (type,id) => {
-    const res = await fetch(`/api/admin/edit?type=${type}&id=${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
+        const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+        audio.play().catch(e => console.log("Audio play failed interaction required"));
+    } catch (e) {}
 };
 
+const bgOptions = [
+    { id: 'bg1', label: 'Cyber Traffic 🚗' },
+    { id: 'bg2', label: 'Fire / Ember 🔥' },
+    { id: 'bg3', label: 'Galaxy Stars 🌌' },
+    { id: 'bg4', label: 'Neon Waves 🌊' },
+    { id: 'bg5', label: 'Matrix Rain 💻' },
+    { id: 'bg6', label: 'Geometric Shapes 🔶' },
+    { id: 'bg7', label: 'Digital Rain 🌧️' },
+    { id: 'bg8', label: 'Wandering Trails 💫' },
+    { id: 'bg9', label: '3D Text Particles 🧊' },
+    { id: 'bg10', label: 'Warp Speed 🚀' },
+    { id: 'bg11', label: 'Neon Flow Field 🌀' },
+];
 
-const updateOrder = async (id, dataToUpdate) => {
-    try {
-      const res = await fetch('/api/admin/orders', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, ...dataToUpdate }),
-      });
-  
-      if (!res.ok) throw new Error('Failed to update order');
-      
-      return await res.json();
-    } catch (error) {
-      console.error(error);
-      alert("Update Failed!");
-    }
-  };
-  
-  // 2. Order එකක් Delete කරන්න
-const deleteOrder = async (id) => {
-    try {
-      const res = await fetch(`/api/admin/orders?id=${id}`, {
-        method: 'DELETE',
-      });
-  
-      if (!res.ok) throw new Error('Failed to delete order');
-  
-      return await res.json();
-    } catch (error) {
-      console.error(error);
-      alert("Delete Failed!");
-    }
-};
-const updateMessageReadStatus = async (id, isRead) => {
-    try {
-      const res = await fetch('/api/admin/msg', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          id: id, 
-          read: isRead // true or false
-        }),
-      });
-  
-      if (!res.ok) throw new Error('Failed to update status');
-  
-      const data = await res.json();
-      return data;
-    } catch (error) {
-      console.error("Error updating message:", error);
-      return null;
-    }
-};
-// 3. Message එකක් Delete කිරීම
-const deleteMessage = async (id) => {
-    try {
-      const res = await fetch(`/api/admin/msg?id=${id}`, {
-        method: 'DELETE',
-      });
-  
-      if (!res.ok) throw new Error('Failed to delete message');
-  
-      return await res.json();
-    } catch (error) {
-      console.error(error);
-      alert("Message Delete Failed!");
-    }
-};
+const effectOptions = [
+    { id: 'ef1', label: 'Realistic Snow ☃️' },
+    { id: 'ef2', label: 'Christmas Theme 🎄' },
+    { id: 'ef3', label: 'Snow (Emoji) ❄️' },
+    { id: 'ef4', label: 'Hearts / Love 💖' },
+    { id: 'ef5', label: 'Celebration 🎉' },
+    { id: 'ef6', label: 'Fireworks 🎆' },
+    { id: 'ef7', label: 'Vesak Lanterns 🏮' },
+    { id: 'ef8', label: 'Light Snow 🌨️' },
+];
+
 export default function SmartAdminPanel() {
     const [activeTab, setActiveTab] = useState('dashboard');
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isOnline, setIsOnline] = useState(true);
 
-    // Dashboard State
-    const [stats, setStats] = useState({ visits: "loading...", serverStatus: 'Stable', cpu: 12 });
-
-    // Data States
+    // --- Data States ---
     const [orders, setOrders] = useState([]);
     const [completedOrders, setCompletedOrders] = useState([]);
     const [creations, setCreations] = useState([]);
@@ -137,219 +55,339 @@ export default function SmartAdminPanel() {
     const [reviews, setReviews] = useState([]);
     const [portfolio, setPortfolio] = useState([]);
     const [messages, setMessages] = useState([]);
+    const [visits, setVisits] = useState(0);
 
-    // Notification Badge States (New)
-    const [newOrdersCount, setNewOrdersCount] = useState(0);
-    const [newMessagesCount, setNewMessagesCount] = useState(0);
+    // --- Notification State ---
+    const [notification, setNotification] = useState(null);
 
-    // UI/Interaction States
+    // --- UI States ---
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [selectedMessage, setSelectedMessage] = useState(null);
     const [confirmAction, setConfirmAction] = useState(null);
     const [viewingCreationId, setViewingCreationId] = useState(null);
-
-    // Unified Modal State
-    const [modalType, setModalType] = useState(null); 
+    const [modalType, setModalType] = useState(null);
     const [editingItem, setEditingItem] = useState(null);
     const [formData, setFormData] = useState({});
 
-    
-    const fetchVisitCount = async () => {
+    //bg and effect
+    const [siteSettings, setSiteSettings] = useState({
+        bgEnabled: false, bgType: 'fire',
+        effectEnabled: false, effectType: 'snow'
+    });
+
+    useEffect(() => {
+        const settingsRef = ref(db, 'siteSettings');
+        onValue(settingsRef, (snap) => {
+            if(snap.val()) setSiteSettings(snap.val());
+        });
+    }, []);
+
+    const updateSettings = async (key, value) => {
+        const newSettings = { ...siteSettings, [key]: value };
+        setSiteSettings(newSettings);
+        await update(ref(db, 'siteSettings'), newSettings);
+    };
+
+    // --- Password Change States ---
+    const [pwData, setPwData] = useState({ newPw: '', confirmPw: '' });
+    const [pwMessage, setPwMessage] = useState({ type: '', text: '' });
+    const [isPwLoading, setIsPwLoading] = useState(false);
+
+    const handleUpdatePassword = async (e) => {
+        e.preventDefault();
+        setIsPwLoading(true);
+        setPwMessage({ type: '', text: '' });
+
+        if (pwData.newPw !== pwData.confirmPw) {
+            setPwMessage({ type: 'error', text: 'Passwords do not match!' });
+            setIsPwLoading(false);
+            return;
+        }
+
+        if (pwData.newPw.length < 4) {
+            setPwMessage({ type: 'error', text: 'Password is too short (min 4 chars).' });
+            setIsPwLoading(false);
+            return;
+        }
+
         try {
-            const res = await fetch('/api/visits'); 
-            if (!res.ok) throw new Error('Failed to fetch');
-            const data = await res.json();
-            return data.count;
+            await update(ref(db, 'admin'), { pw: pwData.newPw });
+            setPwMessage({ type: 'success', text: 'Password Updated Successfully!' });
+            setPwData({ newPw: '', confirmPw: '' });
+            setNotification({ type: 'msg', text: 'Security Credentials Updated' });
         } catch (error) {
-            console.error("Error:", error);
-            return null; 
+            console.error(error);
+            setPwMessage({ type: 'error', text: 'Update Failed. Check Connection.' });
+        } finally {
+            setIsPwLoading(false);
         }
     };
-    
-    // --- Initial Data Fetching ---
+
+    const isFirstLoad = useRef({ orders: true, messages: true, reviews: true });
+
+    // --- 1. Connection Status Listener ---
     useEffect(() => {
-        const fetchMsg = async () => {
-            try {
-                const res = await fetch('/api/admin/msg'); 
-                if (!res.ok) throw new Error('Failed to fetch');
-                const data = await res.json();
-                setMessages(data);
+        const connectedRef = ref(db, '.info/connected');
+        const unsubscribe = onValue(connectedRef, (snap) => {
+            setIsOnline(snap.val() === true);
+        });
+        return () => unsubscribe();
+    }, []);
 
-                // Check for new messages using localStorage
-                const storedMsgIds = JSON.parse(localStorage.getItem('seenMessageIds') || '[]');
-                const currentMsgIds = data.map(m => m.id);
-                // Count IDs that are in the fetched data but NOT in localStorage
-                const newCount = currentMsgIds.filter(id => !storedMsgIds.includes(id)).length;
-                setNewMessagesCount(newCount);
+    // --- 2. Live Data Listeners (Firebase) ---
+    useEffect(() => {
+        // --- Fetch Orders ---
+        const ordersRef = ref(db, 'orders');
+        const unsubOrders = onValue(ordersRef, (snapshot) => {
+            const data = snapshot.val();
+            const loadedOrders = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            
+            const active = loadedOrders.filter(o => o.status !== 'completed');
+            const completed = loadedOrders.filter(o => o.status === 'completed');
 
-            } catch (error) {
-                console.error("Error:", error);
+            if (!isFirstLoad.current.orders && active.length > orders.length) {
+                setNotification({ type: 'order', text: '🔥 New Order Received!' });
+                playNotificationSound();
             }
-        };
-        fetchMsg();
-
-        const fetchCreations = async () => {
-          try {
-            const res = await fetch('/api/getcat');
-            if (!res.ok) throw new Error('Network response was not ok');
-            const data = await res.json();
-            setCreations(data);
-          } catch (error) {
-            console.error("Error fetching creations:", error);
-          }
-        };
-
-        const getdata = async (type) => {
-            try {
-              const data = await getEditData(type);
-              if(type === 'banner') setBanners(data);
-              if(type === 'review') setReviews(data);
-              if(type === 'portfolio') setPortfolio(data);
-            } catch (error) {
-              console.error("Error fetching data:", error);
-            }
-        };
-
-        fetchCreations();
-        ['banner','review','portfolio'].forEach(e => {
-            getdata(e);
+            
+            setOrders(active);
+            setCompletedOrders(completed);
+            isFirstLoad.current.orders = false;
         });
 
-        const fetchOrders = async () => {
-            try {
-              const res = await fetch('/api/admin/orders');
-              const data = await res.json();
-              
-              const activeOrders = data.filter(o => o.status !== "completed");
-              setOrders(activeOrders);
-              setCompletedOrders(data.filter(o => o.status == "completed"));
-
-              // Check for new orders using localStorage
-              const storedOrderIds = JSON.parse(localStorage.getItem('seenOrderIds') || '[]');
-              const currentOrderIds = activeOrders.map(o => o.id);
-              // Count IDs that are in the fetched data but NOT in localStorage
-              const newCount = currentOrderIds.filter(id => !storedOrderIds.includes(id)).length;
-              setNewOrdersCount(newCount);
-
-            } catch (error) {
-              console.error("Error fetching orders:", error);
+        // --- Fetch Messages ---
+        const msgRef = ref(db, 'msg');
+        const unsubMsg = onValue(msgRef, (snapshot) => {
+            const data = snapshot.val();
+            const loadedMsgs = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            
+            if (!isFirstLoad.current.messages && loadedMsgs.length > messages.length) {
+                setNotification({ type: 'msg', text: '📩 New Message in Inbox' });
+                playNotificationSound();
             }
-        };
-        fetchOrders();
-        
-    }, []);
 
-    // --- Real-time Updates ---
-    useEffect(() => {
-        const updateMockData = () => {
-            setStats(prev => ({
-                ...prev, 
-                cpu: Math.floor(Math.random() * 5) + 10,
-                serverStatus: Math.random() > 0.9 ? 'High Load' : 'Online'
-            }));
-        };
-        updateMockData(); 
-        const interval = setInterval(updateMockData, 3000);
-        return () => clearInterval(interval);
-    }, []);
+            setMessages(loadedMsgs.reverse());
+            isFirstLoad.current.messages = false;
+        });
 
-    useEffect(() => {
-        const updateVisits = async () => {
-            const count = await fetchVisitCount();
-            if (count !== null) {
-                setStats(prev => ({ ...prev, visits: count }));
+        // --- Fetch Reviews (Sorted by OrderIndex) ---
+        const reviewRef = ref(db, 'review');
+        const unsubReview = onValue(reviewRef, (snapshot) => {
+            const data = snapshot.val();
+            const loadedReviews = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            
+            // SORTING Logic
+            loadedReviews.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+
+            if (!isFirstLoad.current.reviews && loadedReviews.length > reviews.length) {
+                setNotification({ type: 'review', text: '⭐ New Client Review' });
             }
+
+            setReviews(loadedReviews);
+            isFirstLoad.current.reviews = false;
+        });
+
+        // --- Fetch Banners (Sorted) ---
+        const bannerRef = ref(db, 'banner');
+        const unsubBanner = onValue(bannerRef, (snap) => {
+            const data = snap.val();
+            let loaded = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            // SORTING Logic
+            loaded.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+            setBanners(loaded);
+        });
+
+        // --- Fetch Portfolio (Sorted) ---
+        const portRef = ref(db, 'portfolio');
+        const unsubPort = onValue(portRef, (snap) => {
+            const data = snap.val();
+            let loaded = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+            // SORTING Logic
+            loaded.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+            setPortfolio(loaded);
+        });
+
+        // --- Fetch Creations Categories (Sorted + Nested Sort) ---
+        const catRef = ref(db, 'cat');
+        const unsubCat = onValue(catRef, (snap) => {
+            const data = snap.val();
+            const loadedCats = data ? Object.entries(data).map(([id, val]) => ({ 
+                id, 
+                ...val, 
+                items: val.items ? (Array.isArray(val.items) ? val.items : Object.values(val.items)) : []
+            })) : [];
+            
+            // 1. Sort Categories
+            loadedCats.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+
+            // 2. Sort Items Inside Categories
+            loadedCats.forEach(cat => {
+                if(cat.items && cat.items.length > 0){
+                    cat.items.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+                }
+            });
+
+            setCreations(loadedCats);
+        });
+
+        const visitRef = ref(db, 'visits/count');
+        const unsubVisit = onValue(visitRef, (snap) => {
+            setVisits(snap.val() || 0);
+        });
+
+        return () => {
+            unsubOrders(); unsubMsg(); unsubReview(); unsubBanner(); unsubPort(); unsubCat(); unsubVisit();
         };
-        updateVisits(); 
-        const interval = setInterval(updateVisits, 10000);
-        return () => clearInterval(interval);
     }, []);
 
-
-    // --- Custom Tab Switching Logic (Saves to LocalStorage) ---
-    const handleTabSwitch = (tabId) => {
-        setActiveTab(tabId);
-
-        // If user clicks 'orders', save current IDs to LS and clear badge
-        if (tabId === 'orders') {
-            const currentIds = orders.map(o => o.id);
-            localStorage.setItem('seenOrderIds', JSON.stringify(currentIds));
-            setNewOrdersCount(0);
+    // --- Auto Hide Notification ---
+    useEffect(() => {
+        if (notification) {
+            const timer = setTimeout(() => setNotification(null), 4000);
+            return () => clearTimeout(timer);
         }
+    }, [notification]);
 
-        // If user clicks 'messages', save current IDs to LS and clear badge
-        if (tabId === 'messages') {
-            const currentIds = messages.map(m => m.id);
-            localStorage.setItem('seenMessageIds', JSON.stringify(currentIds));
-            setNewMessagesCount(0);
+    // --- REORDER LOGIC ---
+    const handleReorder = async (direction, index, items, dbPath, isNestedItem = false, parentId = null) => {
+        if (direction === 'up' && index === 0) return;
+        if (direction === 'down' && index === items.length - 1) return;
+
+        const indexA = index;
+        const indexB = direction === 'up' ? index - 1 : index + 1;
+
+        const itemA = items[indexA];
+        const itemB = items[indexB];
+
+        // Default to array index if orderIndex is missing
+        const newOrderA = itemB.orderIndex !== undefined ? itemB.orderIndex : indexB;
+        const newOrderB = itemA.orderIndex !== undefined ? itemA.orderIndex : indexA;
+
+        try {
+            if (isNestedItem && parentId) {
+                // For creation items (Array based)
+                const newItems = [...items];
+                // Swap in array
+                [newItems[indexA], newItems[indexB]] = [newItems[indexB], newItems[indexA]];
+                
+                // Re-index all to be safe and clean
+                const indexedItems = newItems.map((item, idx) => ({ ...item, orderIndex: idx }));
+                
+                await update(ref(db, `cat/${parentId}`), { items: indexedItems });
+
+            } else {
+                // For main collections
+                const updates = {};
+                updates[`/${dbPath}/${itemA.id}/orderIndex`] = newOrderA;
+                updates[`/${dbPath}/${itemB.id}/orderIndex`] = newOrderB;
+                await update(ref(db), updates);
+            }
+        } catch (error) {
+            console.error("Reorder failed:", error);
+            alert("Reorder failed: " + error.message);
         }
     };
 
 
-    // --- Generic Handlers ---
-    const handleDelete = (type, id) => {
-        setConfirmAction({ type, id });
-    };
+    // --- CRUD Handlers ---
+    const handleDelete = (type, id) => setConfirmAction({ type, id });
 
     const executeConfirmAction = async () => {
         if (!confirmAction) return;
         const { type, id } = confirmAction;
 
-        if (type === 'delete_order') {
-            await deleteOrder(id);
-            setOrders(orders.filter(o => o.id !== id));
-        }
-        else if (type === 'delete_message') {
-            await deleteMessage(id);
-            setMessages(messages.filter(m => m.id !== id)); // List එකෙන් අයින් කරනවා
-            if (selectedMessage && selectedMessage.id === id) {
-                setSelectedMessage(null); // Modal එක open වෙලා නම් close කරනවා
-            }
-        }
-         else if (type === 'delete_completed_order') {
-            // New logic to delete completed orders
-            await deleteOrder(id); 
-            setCompletedOrders(completedOrders.filter(o => o.id !== id));
-        } else if (type === 'complete_order') {
-            const orderToMove = orders.find(o => o.id === id);
-            if (orderToMove) {
-                setOrders(orders.filter(o => o.id !== id));
-                await updateOrder(id, {status: 'completed'});
-                setCompletedOrders([...completedOrders, { ...orderToMove, status: 'completed' }]);
-            }
-        } else if (type === 'delete_creation_cat') {
-            deleteCategory(id);
-            setCreations(creations.filter(c => c.id !== id));
-        } else if (type === 'delete_creation_item') {
-            const updatedCreations = creations.map(c => {
-                if (c.id === viewingCreationId) {
-                    return { ...c, items: c.items.filter(i => i.id !== id) };
+        try {
+            if (type === 'delete_order' || type === 'delete_completed_order') {
+                await remove(ref(db, `orders/${id}`));
+                setSelectedOrder(null);
+            } else if (type === 'complete_order') {
+                await update(ref(db, `orders/${id}`), { status: 'completed' });
+                setSelectedOrder(null);
+            } else if (type === 'delete_message') {
+                await remove(ref(db, `msg/${id}`));
+                setSelectedMessage(null);
+            } else if (type === 'delete_banner') {
+                await remove(ref(db, `banner/${id}`));
+            } else if (type === 'delete_review') {
+                await remove(ref(db, `review/${id}`));
+            } else if (type === 'delete_portfolio') {
+                await remove(ref(db, `portfolio/${id}`));
+            } else if (type === 'delete_creation_cat') {
+                await remove(ref(db, `cat/${id}`));
+            } else if (type === 'delete_creation_item') {
+                const cat = creations.find(c => c.id === viewingCreationId);
+                if (cat) {
+                    const updatedItems = cat.items.filter(i => i.id !== id);
+                    await update(ref(db, `cat/${viewingCreationId}`), { items: updatedItems });
                 }
-                return c;
-            });
-            deleteItem(viewingCreationId, id);
-            setCreations(updatedCreations);
-        } else if (type === 'delete_banner') {
-            deleteEditData('banner', id);
-            setBanners(banners.filter(b => b.id !== id));
-        } else if (type === 'delete_review') {
-            deleteEditData('review', id);
-            setReviews(reviews.filter(r => r.id !== id));
-        } else if (type === 'delete_portfolio') {
-            deleteEditData('portfolio', id);
-            setPortfolio(portfolio.filter(p => p.id !== id));
+            }
+        } catch (error) {
+            console.error("Action failed:", error);
+            alert("Action Failed: " + error.message);
         }
-
         setConfirmAction(null);
     };
 
-    // --- Modal & Form Handlers ---
+    const handleMessageRead = async (msg) => {
+        if (!msg.read) {
+            await update(ref(db, `msg/${msg.id}`), { read: true });
+        }
+        setSelectedMessage(msg);
+    };
+
+    // --- Modal Save Handler (Updated for OrderIndex) ---
+    const handleSave = async () => {
+        const id = editingItem ? editingItem.id : Date.now().toString();
+        const data = { ...formData, id };
+        const isNew = !editingItem;
+
+        try {
+            if (modalType === 'banner') {
+                if(isNew) data.orderIndex = banners.length;
+                await update(ref(db, `banner/${id}`), data);
+
+            } else if (modalType === 'review') {
+                if(isNew) data.orderIndex = reviews.length;
+                await update(ref(db, `review/${id}`), data);
+
+            } else if (modalType === 'portfolio') {
+                if(isNew) data.orderIndex = portfolio.length;
+                await update(ref(db, `portfolio/${id}`), data);
+
+            } else if (modalType === 'creation_cat') {
+                 if(isNew) {
+                     data.items = [];
+                     data.orderIndex = creations.length;
+                 }
+                 await update(ref(db, `cat/${id}`), data);
+
+            } else if (modalType === 'creation_item') {
+                const cat = creations.find(c => c.id === viewingCreationId);
+                if (cat) {
+                    let updatedItems = cat.items ? [...cat.items] : [];
+                    if (isNew) {
+                        data.orderIndex = updatedItems.length;
+                        updatedItems.push(data);
+                    } else {
+                        updatedItems = updatedItems.map(i => i.id === id ? data : i);
+                    }
+                    await update(ref(db, `cat/${viewingCreationId}`), { items: updatedItems });
+                }
+            }
+            closeModal();
+        } catch (error) {
+            console.error("Save failed:", error);
+            alert("Save failed");
+        }
+    };
+
     const openModal = (type, item = null) => {
         setModalType(type);
         setEditingItem(item);
         if (item) {
             setFormData({ ...item });
         } else {
+            // Default Empty States
             if (type === 'review') setFormData({ name: '', role: '', text: '', stars: 5 });
             else if (type === 'portfolio') setFormData({ src: '', cat: '' });
             else setFormData({ title: '', description: '', image: '', price: '', desc: '' });
@@ -362,85 +400,58 @@ export default function SmartAdminPanel() {
         setFormData({});
     };
 
-    const handleSave =  () => {
-        const id = editingItem ? editingItem.id : Date.now();
-        const data = { ...formData, id };
+    // --- Stats Calculation ---
+    const unreadMessagesCount = messages.filter(m => !m.read).length;
+    const pendingOrdersCount = orders.length;
 
-        if (modalType === 'creation_cat') {
-            if (editingItem) {
-                updateCategory({ ...data });
-                setCreations(creations.map(c => c.id === id ? data : c));
-            } else {
-                addCategory({ ...data });
-                setCreations([...creations, { ...data, items: [] }]);
-            }
-        } else if (modalType === 'creation_item') {
-            const updatedCreations = creations.map(c => {
-                if (c.id === viewingCreationId) {
-                    const updatedItems = editingItem
-                        ? c.items.map(i => i.id === id ? data : i)
-                        : [...c.items, data];
-                    return { ...c, items: updatedItems };
-                }
-                return c;
-            });
-            addItem(viewingCreationId, { ...data });
-            setCreations(updatedCreations);
-        } else if (modalType === 'banner') {
-            if (editingItem) setBanners(banners.map(b => b.id === id ? data : b));
-            else setBanners([...banners, data]);
-            addEditData('banner', { ...data });
-        } else if (modalType === 'review') {
-            if (editingItem) setReviews(reviews.map(r => r.id === id ? data : r));
-            else setReviews([...reviews, data]);
-            addEditData('review', { ...data });
-        } else if (modalType === 'portfolio') {
-            if (editingItem) setPortfolio(portfolio.map(p => p.id === id ? data : p));
-            else setPortfolio([...portfolio, data]);
-            addEditData('portfolio', { ...data });
-        }
-        closeModal();
-    };
+    // --- RENDERERS ---
 
-    // --- Message Handlers ---
-    const handleMessageClick = (msg) => {
-        updateMessageReadStatus(msg.id, true);
-        const updatedMessages = messages.map(m => m.id === msg.id ? { ...m, read: true } : m);
-        setMessages(updatedMessages);
-        setSelectedMessage(msg);
-    };
-
-
-    // --- Render Components ---
-
-    // 1. Dashboard Tab
     const renderDashboard = () => (
         <div className="space-y-6 animate-fadeIn">
             <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Dashboard</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-2xl p-6 text-white shadow-lg hover:scale-105 transition duration-300">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                
+                {/* Visits Card */}
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border-l-4 border-blue-500">
                     <div className="flex justify-between items-center">
-                        <div><p className="text-blue-100 text-sm font-medium">Today's Visits</p><h3 className="text-4xl font-bold mt-2">{stats.visits}</h3></div>
-                        <Users size={48} className="opacity-50" />
+                        <div><p className="text-gray-500 dark:text-gray-400 text-sm">Total Visits</p><h3 className="text-3xl font-bold dark:text-white">{visits}</h3></div>
+                        <div className="p-3 bg-blue-100 rounded-full text-blue-600"><Globe size={24} /></div>
                     </div>
                 </div>
-                <div className={`rounded-2xl p-6 text-white shadow-lg hover:scale-105 transition duration-300 ${stats.serverStatus === 'Online' ? 'bg-gradient-to-r from-green-500 to-emerald-600' : 'bg-gradient-to-r from-red-500 to-pink-600'}`}>
+
+                {/* Pending Orders Card */}
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border-l-4 border-orange-500">
                     <div className="flex justify-between items-center">
-                        <div><p className="text-green-100 text-sm font-medium">Server Status</p><h3 className="text-3xl font-bold mt-2">{stats.serverStatus}</h3></div>
-                        <Activity size={48} className="opacity-50" />
+                        <div><p className="text-gray-500 dark:text-gray-400 text-sm">Pending Orders</p><h3 className="text-3xl font-bold text-orange-600">{pendingOrdersCount}</h3></div>
+                        <div className="p-3 bg-orange-100 rounded-full text-orange-600 relative">
+                            <ShoppingCart size={24} />
+                            {pendingOrdersCount > 0 && <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full animate-ping"></span>}
+                        </div>
                     </div>
                 </div>
-                <div className="bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl p-6 text-white shadow-lg hover:scale-105 transition duration-300">
+
+                {/* Completed Orders */}
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border-l-4 border-green-500">
                     <div className="flex justify-between items-center">
-                        <div><p className="text-purple-100 text-sm font-medium">CPU Usage</p><h3 className="text-4xl font-bold mt-2">{stats.cpu}%</h3></div>
-                        <Server size={48} className="opacity-50" />
+                        <div><p className="text-gray-500 dark:text-gray-400 text-sm">Completed Orders</p><h3 className="text-3xl font-bold text-green-600">{completedOrders.length}</h3></div>
+                        <div className="p-3 bg-green-100 rounded-full text-green-600"><CheckCircle size={24} /></div>
+                    </div>
+                </div>
+
+                {/* Unread Messages */}
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border-l-4 border-purple-500">
+                    <div className="flex justify-between items-center">
+                        <div><p className="text-gray-500 dark:text-gray-400 text-sm">Unread Messages</p><h3 className="text-3xl font-bold text-purple-600">{unreadMessagesCount}</h3></div>
+                        <div className="p-3 bg-purple-100 rounded-full text-purple-600 relative">
+                            <MessageSquare size={24} />
+                            {unreadMessagesCount > 0 && <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full animate-ping"></span>}
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     );
 
-    // 2. Orders Tab
     const renderOrders = () => (
         <div className="space-y-8 animate-fadeIn">
             <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Order Management</h2>
@@ -448,25 +459,34 @@ export default function SmartAdminPanel() {
                 <div className="p-6 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
                     <h3 className="text-xl font-semibold text-orange-600 flex items-center gap-2">
                         {orders.length > 0 && <div className="w-2 h-2 rounded-full bg-orange-500 animate-ping"></div>}
-                        Pending Orders
+                        Pending Orders ({orders.length})
                     </h3>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left">
                         <thead className="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-sm uppercase">
-                            <tr><th className="p-4">ID</th><th className="p-4">Category</th><th className="p-4">Creation</th><th className="p-4">Contact</th><th className="p-4 text-center">Actions</th></tr>
+                            <tr><th className="p-4">Item</th><th className="p-4">Customer</th><th className="p-4">Date & Time</th><th className="p-4 text-center">Actions</th></tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                             {orders.map((order) => (
                                 <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                                    <td className="p-4 font-mono text-sm dark:text-gray-300">#{order.id}</td>
-                                    <td className="p-4 font-medium dark:text-white">{order.category}</td>
-                                    <td className="p-4 text-gray-600 dark:text-gray-300">{order.itemTitle}</td>
-                                    <td className="p-4 text-blue-600 dark:text-blue-400 font-semibold">{order.contact}</td>
+                                    <td className="p-4">
+                                        <p className="font-bold text-gray-800 dark:text-white">{order.itemTitle}</p>
+                                        <p className="text-xs text-gray-500">{order.category}</p>
+                                    </td>
+                                    <td className="p-4">
+                                        <p className="text-sm font-medium dark:text-gray-200">{order.contact}</p>
+                                    </td>
+                                    <td className="p-4">
+                                        <div className="flex flex-col text-xs text-gray-500 dark:text-gray-400">
+                                            <span className="font-bold">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}</span>
+                                            <span>{order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : 'N/A'}</span>
+                                        </div>
+                                    </td>
                                     <td className="p-4 flex justify-center gap-3">
-                                        <button onClick={() => setSelectedOrder(order)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-full cursor-pointer"><Eye size={20} /></button>
-                                        <button onClick={() => handleDelete('complete_order', order.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-full cursor-pointer"><CheckCircle size={20} /></button>
-                                        <button onClick={() => handleDelete('delete_order', order.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full cursor-pointer"><Trash2 size={20} /></button>
+                                        <button onClick={() => setSelectedOrder(order)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-full"><Eye size={20} /></button>
+                                        <button onClick={() => handleDelete('complete_order', order.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-full"><CheckCircle size={20} /></button>
+                                        <button onClick={() => handleDelete('delete_order', order.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full"><Trash2 size={20} /></button>
                                     </td>
                                 </tr>
                             ))}
@@ -474,36 +494,57 @@ export default function SmartAdminPanel() {
                     </table>
                 </div>
             </div>
-            
-            {/* Completed Orders History with Delete Option */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 opacity-90 hover:opacity-100 transition-opacity">
-                <h3 className="text-xl font-semibold text-green-600 mb-4">Completed Orders History</h3>
+
+            {/* Completed Orders */}
+             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 opacity-90">
+                <h3 className="text-xl font-semibold text-green-600 mb-4">Completed History</h3>
                 {completedOrders.length > 0 ? (
-                    <div className="grid gap-2">
+                    <div className="grid gap-2 max-h-60 overflow-y-auto">
                         {completedOrders.map(o => (
-                            <div key={o.id} className="p-2 bg-gray-50 dark:bg-gray-700/30 rounded flex justify-between items-center group">
+                            <div key={o.id} className="p-3 bg-green-50 dark:bg-green-900/20 rounded flex justify-between items-center">
                                 <div>
-                                    <span className="text-gray-500 font-mono mr-3">#{o.id}</span>
-                                    <span className="dark:text-gray-300">{o.itemTitle} | {o.contact}</span>
+                                    <span className="dark:text-gray-300 font-medium">{o.itemTitle}</span>
+                                    <span className="text-xs text-gray-500 ml-2">({o.contact})</span>
                                 </div>
-                                <button 
-                                    onClick={() => handleDelete('delete_completed_order', o.id)} 
-                                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-full transition-colors cursor-pointer"
-                                    title="Delete from history"
-                                >
-                                    <Trash2 size={16} />
-                                </button>
+                                <button onClick={() => handleDelete('delete_completed_order', o.id)} className="text-gray-400 hover:text-red-500"><Trash2 size={16} /></button>
                             </div>
                         ))}
                     </div>
-                ) : <p className="text-gray-400 text-sm">No completed orders yet.</p>}
+                ) : <p className="text-gray-400 text-sm">No completed orders.</p>}
             </div>
         </div>
     );
 
-    // 3. Creations Tab
+    const renderMessages = () => (
+        <div className="space-y-6 animate-fadeIn">
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Inbox ({unreadMessagesCount} New)</h2>
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+                <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                {messages.map((msg) => (
+                    <div key={msg.id} onClick={() => handleMessageRead(msg)} className={`group p-5 cursor-pointer flex gap-4 items-start ${msg.read ? 'bg-gray-50/50 dark:bg-gray-800/30 opacity-75' : 'bg-white dark:bg-gray-800 border-l-4 border-blue-500'}`}>
+                        <div className={`shrink-0 p-3 rounded-full ${msg.read ? 'bg-gray-200 text-gray-400' : 'bg-blue-50 text-blue-600'}`}><MessageSquare size={24} /></div>
+                        <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-start mb-1">
+                                <div>
+                                    <h4 className={`text-base font-bold ${msg.read ? 'text-gray-600' : 'text-gray-900 dark:text-white'}`}>{msg.name}</h4>
+                                    <div className="text-xs text-gray-500"><Phone size={12} className="inline mr-1"/>{msg.contact}</div>
+                                </div>
+                                <div className="text-right text-[10px] text-gray-400 font-mono">
+                                    <span className="block">{msg.date}</span><span className="block">{msg.time}</span>
+                                </div>
+                            </div>
+                            <p className={`text-sm mt-2 line-clamp-2 ${msg.read ? 'text-gray-500' : 'text-gray-800 dark:text-gray-200 font-medium'}`}>{msg.message}</p>
+                        </div>
+                        <button onClick={(e) => { e.stopPropagation(); handleDelete('delete_message', msg.id); }} className="text-gray-300 hover:text-red-500"><Trash2 size={18} /></button>
+                    </div>
+                ))}
+                </div>
+            </div>
+        </div>
+    );
+
     const renderCreations = () => {
-        if (viewingCreationId) {
+         if (viewingCreationId) {
             const activeCreation = creations.find(c => c.id === viewingCreationId);
             if (!activeCreation) return setViewingCreationId(null);
             return (
@@ -514,10 +555,17 @@ export default function SmartAdminPanel() {
                         <button onClick={() => openModal('creation_item')} className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg shadow-lg flex items-center gap-2 transform hover:scale-105 cursor-pointer"><Plus size={20} /> Add Item</button>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                        {activeCreation.items.map(item => (
+                        {activeCreation.items && activeCreation.items.map((item, index) => (
                             <div key={item.id} className="group bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all border border-transparent hover:border-blue-200">
                                 <div className="h-48 overflow-hidden relative">
                                     <img src={item.image} alt={item.title} className="w-full h-full object-cover transform group-hover:scale-110 transition duration-500" />
+                                    
+                                     {/* --- Nested Reorder Controls --- */}
+                                     <div className="absolute top-2 left-2 flex gap-1 z-30">
+                                        <button onClick={() => handleReorder('up', index, activeCreation.items, null, true, activeCreation.id)} className="p-1.5 bg-white/90 text-gray-700 rounded-full shadow hover:bg-blue-600 hover:text-white" disabled={index === 0}><ArrowUp size={14}/></button>
+                                        <button onClick={() => handleReorder('down', index, activeCreation.items, null, true, activeCreation.id)} className="p-1.5 bg-white/90 text-gray-700 rounded-full shadow hover:bg-blue-600 hover:text-white" disabled={index === activeCreation.items.length - 1}><ArrowDown size={14}/></button>
+                                    </div>
+
                                     <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <button onClick={() => openModal('creation_item', item)} className="p-2 bg-white/90 text-blue-600 rounded-full shadow hover:bg-blue-600 hover:text-white cursor-pointer"><Edit3 size={16} /></button>
                                         <button onClick={() => handleDelete('delete_creation_item', item.id)} className="p-2 bg-white/90 text-red-600 rounded-full shadow hover:bg-red-600 hover:text-white cursor-pointer"><Trash2 size={16} /></button>
@@ -537,15 +585,22 @@ export default function SmartAdminPanel() {
                     <button onClick={() => openModal('creation_cat')} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg shadow-lg flex items-center gap-2 transform hover:scale-105 cursor-pointer"><Plus size={20} /> Add Category</button>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    {creations.map(cat => (
+                    {creations.map((cat, index) => (
                         <div key={cat.id} onClick={() => setViewingCreationId(cat.id)} className="group cursor-pointer bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-2xl transition-all border border-gray-100 dark:border-gray-700 relative overflow-hidden">
                             <div className="h-40 overflow-hidden relative">
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent z-10" />
                                 <img src={cat.image} alt={cat.title} className="w-full h-full object-cover transform group-hover:scale-105 transition duration-700" />
+                                
+                                {/* --- Category Reorder Controls --- */}
+                                <div onClick={(e) => e.stopPropagation()} className="absolute top-2 left-2 flex gap-1 z-30">
+                                    <button onClick={() => handleReorder('up', index, creations, 'cat')} className="p-1.5 bg-black/40 text-white rounded-full hover:bg-blue-600 backdrop-blur-sm" disabled={index === 0}><ArrowUp size={14}/></button>
+                                    <button onClick={() => handleReorder('down', index, creations, 'cat')} className="p-1.5 bg-black/40 text-white rounded-full hover:bg-blue-600 backdrop-blur-sm" disabled={index === creations.length - 1}><ArrowDown size={14}/></button>
+                                </div>
+
                                 <h3 className="absolute bottom-4 left-4 z-20 text-white font-bold text-xl">{cat.title}</h3>
                             </div>
                             <div className="p-5 flex justify-between items-center">
-                                <span className="text-gray-500 text-sm">{cat.items.length} Items</span>
+                                <span className="text-gray-500 text-sm">{cat.items ? cat.items.length : 0} Items</span>
                                 <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                                     <button onClick={() => openModal('creation_cat', cat)} className="text-gray-400 hover:text-blue-500 cursor-pointer"><Edit3 size={18} /></button>
                                     <button onClick={() => handleDelete('delete_creation_cat', cat.id)} className="text-gray-400 hover:text-red-500 cursor-pointer"><Trash2 size={18} /></button>
@@ -558,168 +613,276 @@ export default function SmartAdminPanel() {
         );
     };
 
-    // 4. Edit Site Tab
     const renderEditSite = () => (
         <div className="space-y-12 animate-fadeIn">
-            <div className="flex justify-between items-center">
-                <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Edit Site Content</h2>
-            </div>
-
-            {/* Banners Section */}
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Edit Site Content</h2>
+            
+            {/* Banners */}
             <section>
                 <div className="flex justify-between items-center mb-6 border-b dark:border-gray-700 pb-4">
                     <h3 className="text-xl font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2"><ImageIcon size={24} /> Home Banners</h3>
                     <button onClick={() => openModal('banner')} className="text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium cursor-pointer"><Plus size={16} /> Add Banner</button>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {banners.map(banner => (
-                        <div key={banner.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden group">
-                            <div className="h-40 relative overflow-hidden">
+                    {banners.map((banner, index) => (
+                        <div key={banner.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden group relative">
+                             <div className="h-40 relative overflow-hidden">
                                 <img src={banner.image} alt={banner.title} className="w-full h-full object-cover" />
+                                
+                                {/* --- Reorder Controls --- */}
+                                <div className="absolute top-2 left-2 flex flex-col gap-1 z-20">
+                                    <button onClick={() => handleReorder('up', index, banners, 'banner')} className="p-1.5 bg-black/50 text-white rounded-full hover:bg-blue-600 disabled:opacity-30" disabled={index === 0}>
+                                        <ArrowUp size={14} />
+                                    </button>
+                                    <button onClick={() => handleReorder('down', index, banners, 'banner')} className="p-1.5 bg-black/50 text-white rounded-full hover:bg-blue-600 disabled:opacity-30" disabled={index === banners.length - 1}>
+                                        <ArrowDown size={14} />
+                                    </button>
+                                </div>
+
                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                    <button onClick={() => openModal('banner', banner)} className="p-2 bg-white text-blue-600 rounded-full cursor-pointer"><Edit3 size={16} /></button>
-                                    <button onClick={() => handleDelete('delete_banner', banner.id)} className="p-2 bg-white text-red-600 rounded-full cursor-pointer"><Trash2 size={16} /></button>
+                                    <button onClick={() => openModal('banner', banner)} className="p-2 bg-white text-blue-600 rounded-full"><Edit3 size={16} /></button>
+                                    <button onClick={() => handleDelete('delete_banner', banner.id)} className="p-2 bg-white text-red-600 rounded-full"><Trash2 size={16} /></button>
                                 </div>
                             </div>
-                            <div className="p-4">
-                                <h4 className="font-bold text-gray-800 dark:text-white truncate">{banner.title}</h4>
-                                <p className="text-gray-500 text-xs mt-1 line-clamp-2">{banner.desc}</p>
-                            </div>
+                             <div className="p-4"><h4 className="font-bold dark:text-white">{banner.title}</h4></div>
                         </div>
                     ))}
                 </div>
             </section>
 
-            {/* Reviews Section */}
+             {/* Reviews */}
             <section>
                 <div className="flex justify-between items-center mb-6 border-b dark:border-gray-700 pb-4">
                     <h3 className="text-xl font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2"><Star size={24} /> Client Reviews</h3>
                     <button onClick={() => openModal('review')} className="text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium cursor-pointer"><Plus size={16} /> Add Review</button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {reviews.map(review => (
-                        <div key={review.id} className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 relative group">
-                            <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => openModal('review', review)} className="text-blue-500 cursor-pointer"><Edit3 size={16} /></button>
-                                <button onClick={() => handleDelete('delete_review', review.id)} className="text-red-500 cursor-pointer"><Trash2 size={16} /></button>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {reviews.map((review, index) => (
+                        <div key={review.id} className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border relative group">
+                             {/* --- Reorder Controls --- */}
+                            <div className="absolute top-4 left-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onClick={() => handleReorder('up', index, reviews, 'review')} className="p-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded hover:bg-blue-100" disabled={index === 0}><ArrowUp size={14}/></button>
+                                <button onClick={() => handleReorder('down', index, reviews, 'review')} className="p-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded hover:bg-blue-100" disabled={index === reviews.length -1}><ArrowDown size={14}/></button>
                             </div>
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">{review.name.charAt(0)}</div>
-                                <div>
-                                    <h4 className="font-bold text-sm dark:text-white">{review.name}</h4>
-                                    <p className="text-xs text-gray-500">{review.role}</p>
-                                </div>
+
+                             <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onClick={() => openModal('review', review)} className="text-blue-500"><Edit3 size={16} /></button>
+                                <button onClick={() => handleDelete('delete_review', review.id)} className="text-red-500"><Trash2 size={16} /></button>
                             </div>
-                            <p className="text-gray-600 dark:text-gray-300 text-sm italic mb-3">"{review.text}"</p>
-                            <div className="flex text-yellow-400">
-                                {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < review.stars ? "currentColor" : "none"} className={i >= review.stars ? "text-gray-300" : ""} />)}
-                            </div>
+                            <h4 className="font-bold dark:text-white">{review.name}</h4>
+                            <p className="text-xs text-gray-500">{review.role}</p>
+                            <p className="text-gray-600 dark:text-gray-300 text-sm italic mt-2">"{review.text}"</p>
                         </div>
                     ))}
                 </div>
             </section>
 
-            {/* Portfolio Section */}
-            <section>
-                <div className="flex justify-between items-center mb-6 border-b dark:border-gray-700 pb-4">
+             {/* Portfolio */}
+             <section>
+                 <div className="flex justify-between items-center mb-6 border-b dark:border-gray-700 pb-4">
                     <h3 className="text-xl font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2"><Globe size={24} /> Portfolio</h3>
                     <button onClick={() => openModal('portfolio')} className="text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium cursor-pointer"><Plus size={16} /> Add Item</button>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {portfolio.map(port => (
-                        <div key={port.id} className="relative group rounded-lg overflow-hidden aspect-video bg-gray-100 dark:bg-gray-800">
+                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {portfolio.map((port, index) => (
+                        <div key={port.id} className="relative group rounded-lg overflow-hidden aspect-video">
                             <img src={port.src} alt={port.cat} className="w-full h-full object-cover" />
+                            
+                             {/* --- Reorder Buttons --- */}
+                            <div className="absolute top-2 left-2 flex gap-1 z-20">
+                                 <button onClick={() => handleReorder('up', index, portfolio, 'portfolio')} className="p-1 bg-black/60 text-white rounded hover:bg-blue-600" disabled={index === 0}><ArrowUp size={12}/></button>
+                                 <button onClick={() => handleReorder('down', index, portfolio, 'portfolio')} className="p-1 bg-black/60 text-white rounded hover:bg-blue-600" disabled={index === portfolio.length - 1}><ArrowDown size={12}/></button>
+                            </div>
+
                             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white">
-                                <span className="text-xs font-bold uppercase tracking-wider mb-2">{port.cat}</span>
-                                <button onClick={() => handleDelete('delete_portfolio', port.id)} className="p-2 bg-red-600 rounded-full hover:bg-red-700 cursor-pointer"><Trash2 size={16} /></button>
+                                <span className="text-xs font-bold uppercase mb-2">{port.cat}</span>
+                                <button onClick={() => handleDelete('delete_portfolio', port.id)} className="p-2 bg-red-600 rounded-full"><Trash2 size={16} /></button>
                             </div>
                         </div>
                     ))}
-                </div>
-            </section>
+                 </div>
+             </section>
         </div>
     );
+    const renderAppearance = () => (
+        <div className="space-y-8 animate-fadeIn">
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Site Appearance</h2>
+    
+            {/* Background Settings */}
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                <h3 className="text-xl font-bold text-gray-700 dark:text-gray-200 mb-4 flex items-center gap-2">
+                    <Flame className="text-orange-500" /> Backgrounds
+                </h3>
+                
+                <div className="flex items-center justify-between mb-4">
+                    <span className="text-gray-600 dark:text-gray-300">Enable Background</span>
+                    <button 
+                        onClick={() => updateSettings('bgEnabled', !siteSettings.bgEnabled)}
+                        className={`w-12 h-6 rounded-full transition-colors relative ${siteSettings.bgEnabled ? 'bg-blue-600' : 'bg-gray-300'}`}
+                    >
+                        <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${siteSettings.bgEnabled ? 'left-7' : 'left-1'}`} />
+                    </button>
+                </div>
+    
+                {siteSettings.bgEnabled && (
+                    <div className="grid grid-cols-4 gap-4">
+                        {bgOptions.map((option) => (
+                            <button
+                            key={option.id}
+                            onClick={() => updateSettings('bgType', option.id)}
+                            className={`p-4 rounded-xl border-2 transition-all ${
+                                siteSettings.bgType === option.id
+                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                : 'border-gray-200 dark:border-gray-700'
+                            }`}
+                            >
+                            {option.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+    
+            {/* Effect Settings */}
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                <h3 className="text-xl font-bold text-gray-700 dark:text-gray-200 mb-4 flex items-center gap-2">
+                    <Snowflake className="text-blue-400" /> Overlay Effects
+                </h3>
+                
+                <div className="flex items-center justify-between mb-4">
+                    <span className="text-gray-600 dark:text-gray-300">Enable Effects</span>
+                    <button 
+                        onClick={() => updateSettings('effectEnabled', !siteSettings.effectEnabled)}
+                        className={`w-12 h-6 rounded-full transition-colors relative ${siteSettings.effectEnabled ? 'bg-blue-600' : 'bg-gray-300'}`}
+                    >
+                        <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${siteSettings.effectEnabled ? 'left-7' : 'left-1'}`} />
+                    </button>
+                </div>
+    
+                {siteSettings.effectEnabled && (
+                    <div className="grid grid-cols-4 gap-4">
+                        {effectOptions.map((option) => (
+                            <button
+                            key={option.id}
+                            onClick={() => updateSettings('effectType', option.id)}
+                            className={`p-4 rounded-xl border-2 transition-all ${
+                                siteSettings.effectType === option.id
+                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                : 'border-gray-200 dark:border-gray-700'
+                            }`}
+                            >
+                            {option.label}
+                            </button>
+                        ))}
+                        
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+    const renderSecurity = () => (
+        <div className="space-y-8 animate-fadeIn max-w-2xl mx-auto">
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Security Settings</h2>
+            
+            <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg border-t-4 border-blue-600">
+                <div className="flex items-center gap-4 mb-6">
+                    <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full text-blue-600">
+                        <Shield size={32} />
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-bold text-gray-800 dark:text-white">Change Admin Password</h3>
+                        <p className="text-sm text-gray-500">Enter your new password below to update access.</p>
+                    </div>
+                </div>
 
-    // 5. Messages Tab
-    const renderMessages = () => (
-        <div className="space-y-6 animate-fadeIn">
-            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Messages & Inquiries</h2>
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-                <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                {messages.map((msg) => (
-                    <div
-                        key={msg.id}
-                        onClick={() => handleMessageClick(msg)}
-                        className={`
-                            group relative p-5 rounded-2xl transition-all duration-300 border border-transparent cursor-pointer flex gap-4 items-start
-                            ${msg.read 
-                                ? 'bg-gray-50/50 dark:bg-gray-800/30 opacity-75' // කියවූ මැසේජ් (Faded)
-                                : 'bg-white dark:bg-gray-800 shadow-sm hover:shadow-lg border-l-4 border-l-blue-500 hover:-translate-y-1' // නොකියවූ (Active & Pop)
-                            }
+                <form onSubmit={handleUpdatePassword} className="space-y-6">
+                    {/* New Password */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">New Password</label>
+                        <div className="relative">
+                            <Key className="absolute left-3 top-3 text-gray-400" size={18} />
+                            <input 
+                                type="password" 
+                                required
+                                placeholder="Enter new password"
+                                value={pwData.newPw}
+                                onChange={(e) => setPwData({...pwData, newPw: e.target.value})}
+                                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Confirm Password */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Confirm New Password</label>
+                        <div className="relative">
+                            <Key className="absolute left-3 top-3 text-gray-400" size={18} />
+                            <input 
+                                type="password" 
+                                required
+                                placeholder="Re-enter new password"
+                                value={pwData.confirmPw}
+                                onChange={(e) => setPwData({...pwData, confirmPw: e.target.value})}
+                                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Messages (Error/Success) */}
+                    {pwMessage.text && (
+                        <div className={`p-4 rounded-lg text-sm font-medium flex items-center gap-2 ${pwMessage.type === 'error' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
+                            {pwMessage.type === 'success' ? <CheckCircle size={16}/> : <Shield size={16}/>}
+                            {pwMessage.text}
+                        </div>
+                    )}
+
+                    {/* Submit Button */}
+                    <button 
+                        type="submit" 
+                        disabled={isPwLoading}
+                        className={`w-full py-3 rounded-xl font-bold text-white shadow-lg transition-all flex justify-center items-center gap-2
+                            ${isPwLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 hover:scale-[1.02]'}
                         `}
                     >
-                        {/* 1. Icon Section */}
-                        <div className={`
-                            shrink-0 p-3 rounded-full 
-                            ${msg.read ? 'bg-gray-200 text-gray-400' : 'bg-blue-50 text-blue-600'}
-                        `}>
-                            <MessageSquare size={24} />
-                        </div>
-
-                        {/* 2. Content Section */}
-                        <div className="flex-1 min-w-0">
-                            {/* Top Row: Name & Date */}
-                            <div className="flex justify-between items-start mb-1">
-                                <div>
-                                    <h4 className={`text-base font-bold truncate ${msg.read ? 'text-gray-600 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
-                                        {msg.name}
-                                    </h4>
-                                    <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
-                                        <Phone size={12} /> {msg.contact}
-                                    </div>
-                                </div>
-
-                                {/* Date & Time (Right Aligned) */}
-                                <div className="text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide leading-tight min-w-fit ml-2">
-                                    <span className="block">{msg.date}</span>
-                                    <span className="block">{msg.time}</span>
-                                </div>
-                            </div>
-
-                            {/* Message Body (Truncated to 2 lines) */}
-                            <p className={`text-sm mt-2 line-clamp-2 leading-relaxed ${msg.read ? 'text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}>
-                                {msg.message}
-                            </p>
-                        </div>
-
-                        {/* 3. Delete Button (Smart Hover) */}
-                        {/* Desktop: Hover කළාම පේනවා | Mobile: හැමවෙලේම පේනවා */}
-                        <button 
-                            onClick={(e) => {
-                                e.stopPropagation(); 
-                                handleDelete('delete_message', msg.id);
-                            }} 
-                            className="
-                                absolute bottom-4 right-4 md:static md:self-center
-                                p-2 text-gray-400 rounded-full transition-all
-                                hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30
-                                opacity-100 md:opacity-0 md:group-hover:opacity-100 md:translate-x-2 md:group-hover:translate-x-0
-                            "
-                            title="Delete Message"
-                        >
-                            <Trash2 size={18} />
-                        </button>
-                    </div>
-                ))}
-                </div>
+                        {isPwLoading ? 'Updating...' : 'Update Password'}
+                    </button>
+                </form>
             </div>
         </div>
     );
 
+    // ------------------------------------------
+
     return (
         <>
-        <SEOHeader title="🟡Admin Panel🟡"/>
-        <div className="flex h-screen bg-gray-50 dark:bg-gray-900 font-sans text-gray-800 dark:text-gray-200 overflow-hidden">
+        {isOnline? (
+            <SEOHeader title="🟢 Admin Panel"/>):(
+            <SEOHeader title="🔴 Admin Panel"/>)
+        }
+        
+        
+        {/* Connection Status Bar (Sticky Top) */}
+        <div className={`w-full h-1 z-[100] fixed top-0 ${isOnline ? 'bg-green-500' : 'bg-red-500'}`} />
+
+        {/* NOTIFICATION TOAST (New Feature) */}
+        {notification && (
+            <div className={`
+                fixed top-4 right-4 z-[999] px-6 py-4 rounded-xl shadow-2xl flex items-center gap-4 animate-bounce-in
+                ${notification.type === 'order' ? 'bg-orange-500 text-white' : 
+                  notification.type === 'msg' ? 'bg-blue-500 text-white' : 
+                  'bg-gray-800 text-white'}
+            `}>
+                <div className="bg-white/20 p-2 rounded-full">
+                    <Bell size={24} />
+                </div>
+                <div>
+                    <h4 className="font-bold text-lg">{notification.type === 'order' ? 'New Order!' : notification.type === 'msg' ? 'New Message' : 'New Activity'}</h4>
+                    <p className="text-sm opacity-90">{notification.text}</p>
+                </div>
+            </div>
+        )}
+
+        <div className="flex h-screen bg-gray-50 dark:bg-gray-900 font-sans text-gray-800 dark:text-gray-200 overflow-hidden pt-1">
 
             {/* Sidebar */}
             <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white transform transition-transform duration-300 ease-in-out shadow-2xl ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:relative md:translate-x-0`}>
@@ -728,47 +891,40 @@ export default function SmartAdminPanel() {
                     <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-gray-400 hover:text-white cursor-pointer"><X size={24} /></button>
                 </div>
                 <nav className="p-4 space-y-2">
-                    <div>
                     {[
                         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-                        { id: 'orders', label: 'Orders', icon: ShoppingCart, count: newOrdersCount },
+                        { id: 'orders', label: 'Orders', icon: ShoppingCart, count: pendingOrdersCount },
                         { id: 'creations', label: 'Creations', icon: Palette },
                         { id: 'edit', label: 'Edit Site', icon: Globe },
-                        { id: 'messages', label: 'Messages', icon: MessageSquare, count: newMessagesCount },
+                        { id: 'messages', label: 'Messages', icon: MessageSquare, count: unreadMessagesCount },
+                        { id: 'appearance', label: 'Appearance', icon: Sparkles },
+                        { id: 'security', label: 'Security', icon: Shield },
                     ].map((item) => (
                         <button 
                             key={item.id} 
-                            onClick={() => handleTabSwitch(item.id)} 
+                            onClick={() => setActiveTab(item.id)} 
                             className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 cursor-pointer ${activeTab === item.id ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
                         >
                             <div className="flex items-center space-x-3">
-                                <item.icon size={20} /> 
-                                <span className="font-medium">{item.label}</span>
+                                <item.icon size={20} /> <span className="font-medium">{item.label}</span>
                             </div>
-                            {item.count > 0 && (
-                                <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm animate-pulse">
-                                    {item.count}
-                                </span>
-                            )}
+                            {item.count > 0 && <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm animate-pulse">{item.count}</span>}
                         </button>
                     ))}
+                      <div className="mt-8 px-4">
+                        <div className={`flex items-center gap-2 text-xs font-mono p-2 rounded ${isOnline ? 'text-green-400 bg-green-900/30' : 'text-red-400 bg-red-900/30'}`}>
+                            {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
+                            {isOnline ? 'SYSTEM ONLINE' : 'DISCONNECTED'}
+                        </div>
                     </div>
-                    <a 
-                        href="/admin/changepw" 
-                        className="w-full flex items-center space-x-3 px-4 py-3 cursor-pointer text-blue-400 hover:underline text-sm"
-                        >
-                        <Lock size={14} /> 
-                        <span className="font-medium">Change Password</span>
-                    </a>
                 </nav>
-                
             </div>
 
             {/* Main Content */}
             <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
                 <header className="h-16 bg-white dark:bg-gray-800 shadow-sm flex items-center justify-between px-6 z-40">
                     <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 rounded-lg hover:bg-gray-100 md:hidden cursor-pointer"><Menu size={24} /></button>
-                    <div className="flex items-center space-x-4 ml-auto"><div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold">A</div><span className="text-sm font-medium">Admin User</span></div>
+                    <div className="flex items-center space-x-4 ml-auto"><div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold">A</div><span className="text-sm font-medium">Admin</span></div>
                 </header>
                 <main className="flex-1 overflow-y-auto p-6 md:p-8 relative">
                     {activeTab === 'dashboard' && renderDashboard()}
@@ -776,6 +932,8 @@ export default function SmartAdminPanel() {
                     {activeTab === 'creations' && renderCreations()}
                     {activeTab === 'edit' && renderEditSite()}
                     {activeTab === 'messages' && renderMessages()}
+                    {activeTab === 'appearance' && renderAppearance()}
+                    {activeTab === 'security' && renderSecurity()}
                 </main>
             </div>
 
@@ -783,8 +941,8 @@ export default function SmartAdminPanel() {
             {confirmAction && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
                     <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-md w-full shadow-2xl">
-                        <h3 className="text-xl font-bold mb-3 text-gray-800 dark:text-white">Are you sure?</h3>
-                        <p className="text-gray-500 mb-6">Do you really want to proceed with this action?</p>
+                        <h3 className="text-xl font-bold mb-3 dark:text-white">Confirm Action</h3>
+                        <p className="text-gray-500 mb-6">Are you sure you want to proceed? This cannot be undone.</p>
                         <div className="flex justify-end gap-3">
                             <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-lg text-gray-600 hover:bg-gray-100 cursor-pointer">Cancel</button>
                             <button onClick={executeConfirmAction} className="px-5 py-2 rounded-lg text-white bg-red-500 hover:bg-red-600 shadow-lg cursor-pointer">Confirm</button>
@@ -797,11 +955,17 @@ export default function SmartAdminPanel() {
             {selectedOrder && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
                     <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
-                        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white"><h3 className="text-2xl font-bold">Order Details</h3><p className="text-blue-100 text-sm">ID: #{selectedOrder.id}</p></div>
+                        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white"><h3 className="text-2xl font-bold">Order Details</h3></div>
                         <div className="p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4"><div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg"><span className="text-xs text-gray-400">Category</span><p className="font-semibold dark:text-white">{selectedOrder.category}</p></div><div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg"><span className="text-xs text-gray-400">Creation</span><p className="font-semibold dark:text-white">{selectedOrder.itemTitle}</p></div></div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg"><span className="text-xs text-gray-400">Category</span><p className="font-semibold dark:text-white">{selectedOrder.category}</p></div>
+                                <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg"><span className="text-xs text-gray-400">Item</span><p className="font-semibold dark:text-white">{selectedOrder.itemTitle}</p></div>
+                            </div>
                             <p className="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl text-gray-700 dark:text-gray-300 italic">"{selectedOrder.notes}"</p>
-                            <p className="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl text-gray-700 dark:text-gray-300 italic">Contact : {selectedOrder.contact}</p>
+                            <div className="flex justify-between text-sm text-gray-500">
+                                <span>Contact: {selectedOrder.contact}</span>
+                                <span>Date: {new Date(selectedOrder.createdAt).toLocaleString()}</span>
+                            </div>
                         </div>
                         <div className="p-4 text-right"><button onClick={() => setSelectedOrder(null)} className="px-6 py-2 bg-gray-800 text-white rounded-lg cursor-pointer">Close</button></div>
                     </div>
@@ -818,24 +982,10 @@ export default function SmartAdminPanel() {
                         </div>
                         <div className="p-8">
                             <p className="text-gray-700 dark:text-gray-300 text-lg leading-relaxed">{selectedMessage.message}</p>
-                            <div className="mt-6 pt-6 border-t dark:border-gray-700 text-sm text-gray-400 flex justify-between">
-                                <span>Received on {selectedMessage.date} at {selectedMessage.time}</span>
-                                <span className="text-green-500 font-medium flex items-center gap-1"><CheckCircle size={14} /> Marked as Read</span>
-                            </div>
                         </div>
                         <div className="p-4 bg-gray-50 dark:bg-gray-900 text-right flex justify-end gap-3">
-                            <button 
-                                onClick={() => handleDelete('delete_message', selectedMessage.id)} 
-                                className="px-6 py-2 bg-red-100 text-red-600 hover:bg-red-200 rounded-lg cursor-pointer"
-                            >
-                                Delete
-                            </button>
-                            <button 
-                                onClick={() => setSelectedMessage(null)} 
-                                className="px-6 py-2 bg-gray-800 text-white rounded-lg cursor-pointer"
-                            >
-                                Close
-                            </button>
+                             <button onClick={() => handleDelete('delete_message', selectedMessage.id)} className="px-6 py-2 bg-red-100 text-red-600 hover:bg-red-200 rounded-lg cursor-pointer">Delete</button>
+                            <button onClick={() => setSelectedMessage(null)} className="px-6 py-2 bg-gray-800 text-white rounded-lg cursor-pointer">Close</button>
                         </div>
                     </div>
                 </div>
@@ -844,48 +994,33 @@ export default function SmartAdminPanel() {
             {/* --- UNIFIED EDITOR MODAL --- */}
             {modalType && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-md w-full shadow-2xl">
-                        <h3 className="text-xl font-bold mb-6 text-gray-800 dark:text-white">
-                            {editingItem ? 'Edit Item' : 'Add New Item'}
-                        </h3>
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-md w-full shadow-2xl overflow-y-auto max-h-[90vh]">
+                        <h3 className="text-xl font-bold mb-6 text-gray-800 dark:text-white">{editingItem ? 'Edit Item' : 'Add New Item'}</h3>
                         <div className="space-y-4">
-                            {/* Common Image Field (Except Review) */}
                             {modalType !== 'review' && (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-500 mb-1">{modalType === 'portfolio' ? 'Image Source (src)' : 'Image URL'}</label>
-                                    <input type="text" value={modalType === 'portfolio' ? formData.src : formData.image} onChange={(e) => setFormData({ ...formData, [modalType === 'portfolio' ? 'src' : 'image']: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" />
-                                </div>
+                                <div><label className="block text-sm font-medium text-gray-500 mb-1">{modalType === 'portfolio' ? 'Image Source' : 'Image URL'}</label><input type="text" value={modalType === 'portfolio' ? formData.src : formData.image} onChange={(e) => setFormData({ ...formData, [modalType === 'portfolio' ? 'src' : 'image']: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
                             )}
-
-                            {/* Banner Fields */}
                             {modalType === 'banner' && (
                                 <>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Title</label><input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Description</label><textarea value={formData.desc} onChange={(e) => setFormData({ ...formData, desc: e.target.value })} rows="3" className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none"></textarea></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Title</label><input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Description</label><textarea value={formData.desc} onChange={(e) => setFormData({ ...formData, desc: e.target.value })} rows="3" className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none"></textarea></div>
                                 </>
                             )}
-
-                            {/* Review Fields */}
-                            {modalType === 'review' && (
+                             {modalType === 'review' && (
                                 <>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Client Name</label><input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Role/Company</label><input type="text" value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Review Text</label><textarea value={formData.text} onChange={(e) => setFormData({ ...formData, text: e.target.value })} rows="3" className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none"></textarea></div>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Stars (1-5)</label><input type="number" min="1" max="5" value={formData.stars} onChange={(e) => setFormData({ ...formData, stars: parseInt(e.target.value) })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Name</label><input type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Role</label><input type="text" value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Text</label><textarea value={formData.text} onChange={(e) => setFormData({ ...formData, text: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Stars</label><input type="number" value={formData.stars} onChange={(e) => setFormData({ ...formData, stars: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
                                 </>
                             )}
-
-                            {/* Portfolio Fields */}
-                            {modalType === 'portfolio' && (
-                                <div><label className="block text-sm font-medium text-gray-500 mb-1">Category</label><input type="text" value={formData.cat} onChange={(e) => setFormData({ ...formData, cat: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
+                             {modalType === 'portfolio' && (
+                                <div><label className="block text-sm font-medium text-gray-500 mb-1">Category</label><input type="text" value={formData.cat} onChange={(e) => setFormData({ ...formData, cat: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
                             )}
-
-                            {/* Creation Fields */}
                             {(modalType === 'creation_cat' || modalType === 'creation_item') && (
                                 <>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Title</label><input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>
-                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Description</label><textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows="3" className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none"></textarea></div>
-                                    {modalType === 'creation_item' && <div><label className="block text-sm font-medium text-gray-500 mb-1">Price (Optional)</label><input type="text" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:border-gray-600 outline-none" /></div>}
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Title</label><input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    <div><label className="block text-sm font-medium text-gray-500 mb-1">Description</label><textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
                                 </>
                             )}
                         </div>

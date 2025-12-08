@@ -27,3 +27,26 @@ body {
 button{
   cursor:pointer
 }
+::-webkit-scrollbar {
+  width: 6px; /* සිහින් ලස්සන ලයින් එකක් */
+  height: 6px; /* Horizontal scrollbar එකට */
+}
+
+/* Scrollbar Track (පසුබිම) - මේක විනිවිද පෙනෙන විදියට තියමු */
+::-webkit-scrollbar-track {
+  background: transparent; 
+}
+
+/* Scrollbar Thumb (අපිට ඕන නිල් පාට ලයින් එක) */
+/* නිකන් තියෙනකොට (Idle) - Opacity අඩුයි */
+::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.3); /* නිල් පාට, 30% පෙනෙන විදියට */
+  border-radius: 10px; /* රවුම් හැඩය */
+  transition: all 0.3s ease;
+}
+
+/* මවුස් එක Scrollbar එක උඩට ගියාම (Hover) - තදට පෙනේ */
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 1); /* තද නිල් පාට (Full Opacity) */
+  cursor: pointer;
+}

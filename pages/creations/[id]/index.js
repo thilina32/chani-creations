@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom'; // 1. Portal import කරා
 import { 
     X, Monitor, ShoppingBag, MessageCircle, 
@@ -8,13 +8,64 @@ import { useRouter } from 'next/router';
 import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import SocialSidebar from '@/components/socialSidebar'
-import Background from '@/components/background'
 import ReviewsSection from '@/components/reviewsSection'
 import ContactSection from '@/components/contactSection'
 import SEOHeader from '@/components/SEOHeader'
+import Effects from '@/components/ThemeManager.js';
+import {formatAndSort} from '@/lib/sortUtils.js'
 
-// --- Helper Component: Portal ---
-// මේකෙන් තමයි Popups ටික Main Content එකෙන් එලියට අරන් Body එකට දාන්නේ
+
+
+// --- Creations Section ---
+
+const useElementOnScreen = (options) => {
+  const containerRef = useRef(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      const [entry] = entries;
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        if (containerRef.current) observer.unobserve(containerRef.current); // එක පාරක් පෙන්නුවම ඇති
+      }
+    }, options);
+
+    if (containerRef.current) observer.observe(containerRef.current);
+
+    return () => {
+      if (containerRef.current) observer.unobserve(containerRef.current);
+    };
+  }, [containerRef, options]);
+
+  return [containerRef, isVisible];
+};
+
+// --- Animated Card Component ---
+// කාඩ් එක Scroll කරාම Smooth එකේ උඩට එන්න හදන කොටස
+const AnimatedCard = ({ children, index }) => {
+    const [ref, isVisible] = useElementOnScreen({
+        root: null,
+        rootMargin: '0px',
+        threshold: 0.1
+    });
+
+    return (
+        <div 
+            ref={ref}
+            style={{ transitionDelay: `${index * 100}ms` }} // පොඩි delay එකක් දෙනවා කාඩ් එකින් එක එන්න
+            className={`
+                w-full sm:w-[45%] lg:w-[30%] 
+                transition-all duration-700 transform
+                ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'}
+            `}
+        >
+            {children}
+        </div>
+    );
+};
+
+// --- Portal Component ---
 const Portal = ({ children }) => {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -42,6 +93,7 @@ const CreationsSection = ({ isDarkMode }) => {
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [currentImageSet, setCurrentImageSet] = useState([]); 
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
+    const [isImageLoading, setIsImageLoading] = useState(false); // ෆොටෝ ලෝඩ් වෙනවද බලන්න අලුත් state එකක්
 
     useEffect(() => {
       const getServices = async () => {
@@ -97,6 +149,7 @@ const CreationsSection = ({ isDarkMode }) => {
         if (images.length > 0) {
             setCurrentImageSet(images);
             setCurrentImageIndex(0);
+            setIsImageLoading(true); // Open කරනකොටම loading දානවා
             setLightboxOpen(true);
         }
     };
@@ -104,35 +157,39 @@ const CreationsSection = ({ isDarkMode }) => {
     const closeLightbox = () => {
         setLightboxOpen(false);
         setCurrentImageSet([]);
+        setIsImageLoading(false);
     };
 
     const nextImage = (e) => {
         e.stopPropagation();
+        setIsImageLoading(true); // මාරු කරනකොට loading පෙන්නනවා
         setCurrentImageIndex((prev) => (prev + 1) % currentImageSet.length);
     };
 
     const prevImage = (e) => {
         e.stopPropagation();
+        setIsImageLoading(true); // මාරු කරනකොට loading පෙන්නනවා
         setCurrentImageIndex((prev) => (prev - 1 + currentImageSet.length) % currentImageSet.length);
+    };
+
+    // Image එක හරියටම Load උනාම මේක call වෙනවා
+    const handleImageLoad = () => {
+        setIsImageLoading(false);
     };
 
     const handleSubmitOrder = async (e) => {
       e.preventDefault();
-      setContactError(''); // මුලින්ම පරණ Error අයින් කරනවා
+      setContactError(''); 
 
       // --- VALIDATION LOGIC ---
       const contactInput = orderDetails.contact.trim();
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      
-      // Phone: 071... (10 digits) OR 947... (11 digits) OR +94...
       const phoneRegex = /^(0\d{9}|94\d{9}|\+94\d{9})$/;
 
       if (!emailRegex.test(contactInput) && !phoneRegex.test(contactInput)) {
-          // Alert එක වෙනුවට State එක update කරනවා
           setContactError("Please enter a valid Email or Phone Number (e.g., 071..., 94...).");
           return; 
       }
-      // ------------------------
 
       setOrderStep(2); 
 
@@ -190,63 +247,62 @@ const CreationsSection = ({ isDarkMode }) => {
           </div>
   
           <div className="flex flex-wrap justify-center gap-8 max-w-6xl mx-auto">
-            {items[activeTab]?.map((item) => {
+            {items[activeTab]?.map((item, index) => {
                 const itemImages = item.image ? item.image.split(',') : [];
                 const firstImage = itemImages.length > 0 ? itemImages[0].trim() : '';
 
+                // මෙතන තමයි අලුත් AnimatedCard එක පාවිච්චි කරන්නේ
                 return (
-                    <div 
-                        key={item.id}
-                        className={`
-                        w-full sm:w-[45%] lg:w-[30%] 
-                        rounded-2xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl 
-                        ${isDarkMode ? 'bg-gray-800/50 border border-gray-700' : 'bg-white border border-gray-100 shadow-lg'}
-                        `}
-                    >
+                    <AnimatedCard key={item.id} index={index}>
                         <div 
-                            className="relative h-64 overflow-hidden cursor-pointer group"
-                            onClick={() => handleImageClick(item)}
+                            className={`
+                            h-full rounded-2xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl 
+                            ${isDarkMode ? 'bg-gray-800/50 border border-gray-700' : 'bg-white border border-gray-100 shadow-lg'}
+                            `}
                         >
-                            <img 
-                                src={firstImage} 
-                                alt={item.title} 
-                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                            />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center backdrop-blur-[2px]">
-                                <div className="bg-white/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/30 text-white flex items-center gap-2 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                                    <Eye size={20} />
-                                    <span className="font-semibold">View</span>
+                            <div 
+                                className="relative h-64 overflow-hidden cursor-pointer group"
+                                onClick={() => handleImageClick(item)}
+                            >
+                                <img 
+                                    src={firstImage} 
+                                    alt={item.title} 
+                                    loading="lazy" // Browser එකට කියනවා පේනවා නම් විතරක් ලෝඩ් කරන්න කියලා
+                                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                />
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center backdrop-blur-[2px]">
+                                    <div className="bg-white/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/30 text-white flex items-center gap-2 transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
+                                        <Eye size={20} />
+                                        <span className="font-semibold">View</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div className="p-6">
-                            <div className="flex justify-between items-start mb-2">
-                                <h3 className={`text-xl font-bold line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.title}</h3>
-                                <span className="text-blue-500 font-bold bg-blue-500/10 px-3 py-1 rounded-full text-sm whitespace-nowrap">{item.price}</span>
+                            <div className="p-6">
+                                <div className="flex justify-between items-start mb-2">
+                                    <h3 className={`text-xl font-bold line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.title}</h3>
+                                    <span className="text-blue-500 font-bold bg-blue-500/10 px-3 py-1 rounded-full text-sm whitespace-nowrap">{item.price}</span>
+                                </div>
+                                <p className={`text-sm mb-6 line-clamp-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>{item.description}</p>
+                                
+                                <button 
+                                    onClick={(e) => handleOrderClick(e, item)}
+                                    className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold relative overflow-hidden group/btn cursor-pointer shadow-lg shadow-blue-500/20"
+                                >
+                                    <span className="relative z-10 flex items-center justify-center gap-2">
+                                    Order Now <ShoppingBag size={18} />
+                                    </span>
+                                    <div className="absolute inset-0 bg-white/20 transform -translate-x-full group-hover/btn:translate-x-0 transition-transform duration-300"></div>
+                                </button>
                             </div>
-                            <p className={`text-sm mb-6 line-clamp-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>{item.description}</p>
-                            
-                            <button 
-                                onClick={(e) => handleOrderClick(e, item)}
-                                className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold relative overflow-hidden group/btn cursor-pointer shadow-lg shadow-blue-500/20"
-                            >
-                                <span className="relative z-10 flex items-center justify-center gap-2">
-                                Order Now <ShoppingBag size={18} />
-                                </span>
-                                <div className="absolute inset-0 bg-white/20 transform -translate-x-full group-hover/btn:translate-x-0 transition-transform duration-300"></div>
-                            </button>
                         </div>
-                    </div>
+                    </AnimatedCard>
                 );
             })}
           </div>
         </div>
   
-        {/* --- 2. MODALS VIA PORTAL --- 
-            දැන් මේ කොටස Main Content එකට යටින් නෙමෙයි, කෙලින්ම 
-            Body එකට තමයි Render වෙන්නේ. ඒ නිසා Z-index ප්‍රශ්න එන්නේ නෑ.
-        */}
+        {/* --- 2. MODALS VIA PORTAL --- */}
         <Portal>
             {/* Order Modal */}
             {selectedItemForOrder && (
@@ -286,7 +342,7 @@ const CreationsSection = ({ isDarkMode }) => {
                         </button>
     
                         <a 
-                        href={`https://wa.me/+94771853633?text=Hi, I want to order ${selectedItemForOrder.title}`}
+                        href={`https://wa.me/+94762439255?text=Hi, I want to order ${selectedItemForOrder.title}`}
                         target="_blank"
                         rel="noreferrer"
                         className="p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all flex items-center gap-4 group"
@@ -413,10 +469,21 @@ const CreationsSection = ({ isDarkMode }) => {
                                 </button>
                             )}
 
+                            {/* Loading State for Lightbox */}
+                            {isImageLoading && (
+                                <div className="absolute inset-0 flex items-center justify-center z-0">
+                                    <Loader className="animate-spin text-white" size={48} />
+                                </div>
+                            )}
+
                             <img 
                                 src={currentImageSet[currentImageIndex]} 
                                 alt={`View ${currentImageIndex + 1}`} 
-                                className="max-w-full max-h-full object-contain rounded-md shadow-2xl animate-scale-in"
+                                onLoad={handleImageLoad} // Image එක load උනාම loading එක අයින් කරන්න
+                                className={`
+                                    max-w-full max-h-full object-contain rounded-md shadow-2xl transition-opacity duration-300
+                                    ${isImageLoading ? 'opacity-0' : 'opacity-100 animate-scale-in'}
+                                `}
                             />
 
                             {currentImageSet.length > 1 && (
@@ -434,7 +501,12 @@ const CreationsSection = ({ isDarkMode }) => {
                                 {currentImageSet.map((_, idx) => (
                                     <button
                                         key={idx}
-                                        onClick={() => setCurrentImageIndex(idx)}
+                                        onClick={() => {
+                                            if (currentImageIndex !== idx) {
+                                                setIsImageLoading(true); // Click කරපු ගමන් loading දානවා
+                                                setCurrentImageIndex(idx);
+                                            }
+                                        }}
                                         className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                                             currentImageIndex === idx 
                                                 ? 'w-8 bg-blue-500' 
@@ -490,9 +562,10 @@ const App = () => {
     <>
       <SEOHeader title="Creations"/>
       <div className={`min-h-screen font-sans transition-colors duration-300 relative ${isDarkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+              <Effects sDarkMode={isDarkMode}/>
         
-        {/* Background Animation Canvas */}
-        <Background isDarkMode={isDarkMode} />
+        {/* Background Animation Canvas 
+        <Background isDarkMode={isDarkMode} />*/}
         
         {/* Social Sidebar */}
         <SocialSidebar />

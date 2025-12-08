@@ -1,7 +1,7 @@
 import React, { useState, useEffect,  } from 'react';
 import { 
   ArrowDown, Monitor, ChevronDown, ChevronLeft, ChevronRight, ExternalLink,
-  CheckCircle,ArrowRight ,X
+  CheckCircle,ArrowRight ,X, Loader
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/router';
@@ -10,12 +10,17 @@ import Navbar from '@/components/navbar';
 import Footer from '@/components/footer';
 import LoadingScreen from '@/components/loadingScreen'
 import SocialSidebar from '@/components/socialSidebar'
-import Background from '@/components/background'
 import ReviewsSection from '@/components/reviewsSection'
 import ContactSection from '@/components/contactSection'
+import Effects from '@/components/ThemeManager.js';
 
 // --- Components ---
-
+const formatAndSort = (data) => {
+  if (!data) return [];
+  return Object.entries(data)
+      .map(([id, val]) => ({ id, ...val }))
+      .sort((a, b) => (a.orderIndex ?? 9999) - (b.orderIndex ?? 9999));
+};
 const HeroSection = ({ isDarkMode }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [slides, setSlides] = useState([
@@ -29,7 +34,7 @@ const HeroSection = ({ isDarkMode }) => {
   useEffect(() => {
     const fetchReviews = async () => {
       const data = await getEditData('banner')
-      setSlides(data);
+      setSlides(formatAndSort(data));
     };
     fetchReviews();
   }, []);
@@ -124,7 +129,7 @@ const ServicesSection = ({ isDarkMode }) => {
             throw new Error('Network response was not ok');
           }
           const data = await res.json();
-          setServices(data);
+          setServices(formatAndSort(data));
         } catch (error) {
           console.error("Error fetching creations:", error);
         }
@@ -246,16 +251,22 @@ const Portal = ({ children }) => {
 const PortfolioSection = ({ isDarkMode }) => {
   const [projects, setProjects] = useState([]);
   
-  // 1. Mobile View සඳහා State (Show limited items initially)
-  const [visibleCount, setVisibleCount] = useState(4); // මුලින් පෙන්නන්නේ 4යි
+  // 1. Mobile View සඳහා State
+  const [visibleCount, setVisibleCount] = useState(4);
   
   // 2. Lightbox States
-  const [lightboxIndex, setLightboxIndex] = useState(null); // Click කරපු පින්තූරයේ Index එක
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [isImageLoading, setIsImageLoading] = useState(false); // ෆොටෝ ලෝඩ් වෙනවද බලන්න අලුත් state එකක්
 
   useEffect(() => {
     const fetchPortfolio = async () => {
-      const data = await getEditData('portfolio')
-      setProjects(data);
+        try {
+            // getEditData function එක import කරගෙන තියෙනවා කියලා උපකල්පනය කරනවා
+            const data = await getEditData('portfolio');
+            setProjects(formatAndSort(data));
+        } catch (error) {
+            console.error("Error fetching portfolio:", error);
+        }
     };
     fetchPortfolio();
   }, []);
@@ -263,26 +274,34 @@ const PortfolioSection = ({ isDarkMode }) => {
   // --- Handlers ---
 
   const handleLoadMore = () => {
-    // තව 4ක් පෙන්නන්න (හෝ ඔක්කොම පෙන්නන්න setVisibleCount(projects.length) දාන්නත් පුලුවන්)
     setVisibleCount(prev => prev + 4); 
   };
 
   const openLightbox = (index) => {
     setLightboxIndex(index);
+    setIsImageLoading(true); // Open කරනකොටම loading දානවා
   };
 
   const closeLightbox = () => {
     setLightboxIndex(null);
+    setIsImageLoading(false);
   };
 
   const nextProject = (e) => {
     e.stopPropagation();
+    setIsImageLoading(true); // මාරු කරනකොට loading පෙන්නනවා
     setLightboxIndex((prev) => (prev + 1) % projects.length);
   };
 
   const prevProject = (e) => {
     e.stopPropagation();
+    setIsImageLoading(true); // මාරු කරනකොට loading පෙන්නනවා
     setLightboxIndex((prev) => (prev - 1 + projects.length) % projects.length);
+  };
+
+  // Image එක හරියටම Load උනාම මේක call වෙනවා
+  const handleImageLoad = () => {
+    setIsImageLoading(false);
   };
 
   return (
@@ -293,17 +312,17 @@ const PortfolioSection = ({ isDarkMode }) => {
         </h2>
 
         {/* Grid Area */}
-        {/* visibleCount එක ප්‍රමාණෙට විතරක් slice කරලා පෙන්නනවා */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {projects.slice(0, visibleCount).map((project, index) => (
             <div 
               key={project.id || index} 
               className="relative group overflow-hidden rounded-xl cursor-pointer aspect-video shadow-lg bg-gray-200"
-              onClick={() => openLightbox(index)} // Click කළාම open වෙනවා
+              onClick={() => openLightbox(index)}
             >
               <img 
                 src={project.src} 
                 alt="Project" 
+                loading="lazy"
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
@@ -315,8 +334,7 @@ const PortfolioSection = ({ isDarkMode }) => {
           ))}
         </div>
 
-        {/* Load More Button (Mobile & Desktop) */}
-        {/* පෙන්වන්න තව පින්තූර ඉතිරි නම් විතරක් Button එක පේනවා */}
+        {/* Load More Button */}
         {visibleCount < projects.length && (
           <div className="text-center mt-12">
             <button 
@@ -329,7 +347,7 @@ const PortfolioSection = ({ isDarkMode }) => {
         )}
       </div>
 
-      {/* --- Lightbox via Portal (Z-Index fix) --- */}
+      {/* --- Lightbox via Portal --- */}
       <Portal>
         {lightboxIndex !== null && (
           <div 
@@ -358,11 +376,22 @@ const PortfolioSection = ({ isDarkMode }) => {
                     <ChevronLeft size={40} />
                 </button>
 
+                {/* Loading State for Lightbox */}
+                {isImageLoading && (
+                    <div className="absolute inset-0 flex items-center justify-center z-0">
+                        <Loader className="animate-spin text-white" size={48} />
+                    </div>
+                )}
+
                 {/* Main Image */}
                 <img 
                   src={projects[lightboxIndex].src} 
                   alt="Portfolio Full" 
-                  className="max-w-full max-h-full object-contain rounded-md shadow-2xl animate-scale-in"
+                  onLoad={handleImageLoad} // Image එක load උනාම loading එක අයින් කරන්න
+                  className={`
+                    max-w-full max-h-full object-contain rounded-md shadow-2xl transition-opacity duration-300
+                    ${isImageLoading ? 'opacity-0' : 'opacity-100 animate-scale-in'}
+                  `}
                 />
 
                 {/* Next Arrow */}
@@ -521,9 +550,11 @@ const App = () => {
       {loading && <LoadingScreen isDarkMode={isDarkMode} onComplete={handleLoadingComplete} />}
       
       <div className={`min-h-screen font-sans transition-colors duration-300 relative ${isDarkMode ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <Effects sDarkMode={isDarkMode}/>
+        {/* Background Animation Canvas 
         
-        {/* Background Animation Canvas */}
-        <Background isDarkMode={isDarkMode} />
+        
+        <Background isDarkMode={isDarkMode} />*/}
         
         {/* Social Sidebar */}
         <SocialSidebar />
