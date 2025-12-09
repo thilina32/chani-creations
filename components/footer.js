@@ -55,7 +55,7 @@ const Footer = ({ isDarkMode }) => {
 
                 {/* WhatsApp / Phone */}
                 <a 
-                  href="https://wa.me/+94771853633" 
+                  href="https://wa.me/+94762439255" 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className={`p-3 rounded-full transition-all ${isDarkMode ? 'bg-gray-800 hover:bg-green-500 text-white' : 'bg-white hover:bg-green-500 text-gray-700 hover:text-white shadow-md'}`}

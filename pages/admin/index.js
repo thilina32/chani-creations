@@ -414,7 +414,10 @@ export default function SmartAdminPanel() {
                 {/* Visits Card */}
                 <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border-l-4 border-blue-500">
                     <div className="flex justify-between items-center">
-                        <div><p className="text-gray-500 dark:text-gray-400 text-sm">Total Visits</p><h3 className="text-3xl font-bold dark:text-white">{visits}</h3></div>
+                        <div>
+                            <p className="text-gray-500 dark:text-gray-400 text-sm">Today Visits</p>
+                            <h3 className="text-3xl font-bold dark:text-white">{visits}</h3>
+                        </div>
                         <div className="p-3 bg-blue-100 rounded-full text-blue-600"><Globe size={24} /></div>
                     </div>
                 </div>
@@ -448,6 +451,10 @@ export default function SmartAdminPanel() {
                         </div>
                     </div>
                 </div>
+            </div>
+            <div className="flex items-center gap-2 text-[10px] sm:text-xs font-medium text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/20 px-3 py-1 rounded-full w-fit mt-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                Page reload counts as new visits.
             </div>
         </div>
     );
@@ -1020,6 +1027,17 @@ export default function SmartAdminPanel() {
                             {(modalType === 'creation_cat' || modalType === 'creation_item') && (
                                 <>
                                     <div><label className="block text-sm font-medium text-gray-500 mb-1">Title</label><input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
+                                    {modalType === 'creation_item' && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-500 mb-1">Price (Rs.)</label>
+                                            <input 
+                                                placeholder="LKR 1500"
+                                                value={formData.price || ''} 
+                                                onChange={(e) => setFormData({ ...formData, price: e.target.value })} 
+                                                className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" 
+                                            />
+                                        </div>
+                                    )}
                                     <div><label className="block text-sm font-medium text-gray-500 mb-1">Description</label><textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 outline-none" /></div>
                                 </>
                             )}
