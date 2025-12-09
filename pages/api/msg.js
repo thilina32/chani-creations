@@ -1,4 +1,7 @@
+
 import db from '@/lib/db';
+import { sendOrderNotification } from '@/lib/sendNotification'; // ඔබේ firebase db file එක
+import { waitUntil } from '@vercel/functions';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -22,9 +25,7 @@ export default async function handler(req, res) {
     // 2. Date සහ Time වෙන වෙනම සකසා ගැනීම
     // Date Format: YYYY-MM-DD (ISO string එකෙන් කොටසක් ගැනීම වඩා ලේසියි)
     // නමුත් Local time එකට හරියන්න හදමු:
-    const dateStr = now.toISOString().split('T')[0]; // 2023-10-25 වගේ එනවා (UTC). 
-    // හරියටම SL Time ඕන නම් පහත ක්‍රමය පාවිච්චි කරන්න:
-    // const dateStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' }); 
+    const dateStr = now.toLocaleDateString('en-CA', dateOptions); 
 
     const timeStr = now.toLocaleTimeString('en-US', timeOptions); // 10:30 AM
 
@@ -43,8 +44,15 @@ export default async function handler(req, res) {
       read: false             // Default false
     };
 
-    // 5. Data එක set කිරීම
     await msgRef.set(newMessage);
+    async function send(){
+      await sendOrderNotification({
+        text: `📩 *New Message Received*\n━━━━━━━━━━━━━━\n\n👤 *Name:* ${newMessage.name}\n📞 *Contact:* ${newMessage.contact}\n\n💬 *Message:* \n_${newMessage.message}_\n\n━━━━━━━━━━━━━━`,
+        img: "https://cdn-icons-png.flaticon.com/512/724/724715.png", 
+      });
+    }
+    waitUntil(send());
+    // 5. Data එක set කිරීම
 
     return res.status(200).json({ message: 'Message saved successfully', data: newMessage });
 

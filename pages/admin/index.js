@@ -404,6 +404,58 @@ export default function SmartAdminPanel() {
     const unreadMessagesCount = messages.filter(m => !m.read).length;
     const pendingOrdersCount = orders.length;
 
+
+    const [notifSettings, setNotifSettings] = useState({ on: false, nb: '' });
+    const [originalSettings, setOriginalSettings] = useState({ on: false, nb: '' }); // ✅ මුල් දත්ත තියාගන්න
+    const [isNotifSaving, setIsNotifSaving] = useState(false);
+
+    // --- Fetch Notification Settings ---
+    useEffect(() => {
+        const notifRef = ref(db, 'notification/whatsapp');
+        const unsubNotif = onValue(notifRef, (snap) => {
+            if (snap.val()) {
+                setNotifSettings(snap.val());
+                setOriginalSettings(snap.val()); // ✅ DB එකෙන් එන දත්ත මුල් පිටපත ලෙසත් තියාගන්නවා
+            } else {
+                const def = { on: false, nb: '' };
+                setNotifSettings(def);
+                setOriginalSettings(def);
+            }
+        });
+        return () => unsubNotif();
+    }, []);
+
+    // ✅ වෙනස්කම් කරලා Save කරලා නැද්ද කියලා බලන විචල්‍යය
+    const hasUnsavedChanges = JSON.stringify(notifSettings) !== JSON.stringify(originalSettings);
+
+    // --- Save Handler ---
+    const handleSaveNotif = async () => {
+        setIsNotifSaving(true);
+        try {
+            await update(ref(db, 'notification/whatsapp'), notifSettings);
+            setNotification({ type: 'msg', text: 'WhatsApp Settings Saved!' });
+            setOriginalSettings(notifSettings); // ✅ Save කළාට පස්සේ Original එකත් Update කරනවා
+        } catch (error) {
+            console.error(error);
+            alert("Failed to save settings");
+        } finally {
+            setIsNotifSaving(false);
+        }
+    };
+
+    // ✅ Toggle එක ඔබපු ගමන්ම Save වෙන්න (Auto-Save Function)
+    const handleToggle = async () => {
+        const newState = { ...notifSettings, on: !notifSettings.on };
+        setNotifSettings(newState);
+        
+        // කෙලින්ම Database update කරනවා (Button ඔබන්න ඕන නෑ)
+        try {
+            await update(ref(db, 'notification/whatsapp'), newState);
+            setNotification({ type: 'msg', text: newState.on ? 'Notifications Enabled ✅' : 'Notifications Disabled 🔕' });
+        } catch (error) {
+            console.error(error);
+        }
+    };
     // --- RENDERERS ---
 
     const renderDashboard = () => (
@@ -787,6 +839,79 @@ export default function SmartAdminPanel() {
             </div>
         </div>
     );
+    const renderNotifications = () => (
+        <div className="space-y-8 animate-fadeIn max-w-2xl mx-auto">
+            <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Notification Settings</h2>
+            
+            <div className={`bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg border-t-4 transition-colors duration-500 ${hasUnsavedChanges ? 'border-orange-500' : 'border-green-500'}`}>
+                
+                {/* Header Section */}
+                <div className="flex items-center gap-4 mb-8">
+                    <div className={`p-3 rounded-full transition-colors ${hasUnsavedChanges ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
+                        {hasUnsavedChanges ? <Server size={32} className="animate-bounce" /> : <MessageSquare size={32} />}
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-bold text-gray-800 dark:text-white">WhatsApp Integration</h3>
+                        <p className="text-sm text-gray-500">
+                            {hasUnsavedChanges ? "⚠️ You have unsaved changes!" : "Manage automated order alerts to your WhatsApp."}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="space-y-6">
+                    {/* Toggle Switch (Auto-Save) */}
+                    <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/30 rounded-xl border border-gray-100 dark:border-gray-700">
+                        <div>
+                            <span className="block font-semibold text-gray-700 dark:text-gray-200">Active Status</span>
+                            <span className="text-xs text-green-600 font-bold">{notifSettings.on ? "Auto-Saved: ON" : "Auto-Saved: OFF"}</span>
+                        </div>
+                        <button 
+                            onClick={handleToggle} // ✅ මෙතන අලුත් Auto-Save function එක දැම්මා
+                            className={`w-14 h-8 rounded-full transition-colors relative shadow-inner ${notifSettings.on ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+                        >
+                            <div className={`w-6 h-6 bg-white rounded-full absolute top-1 shadow-md transition-all ${notifSettings.on ? 'left-7' : 'left-1'}`} />
+                        </button>
+                    </div>
+
+                    {/* Phone Number Input */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
+                            WhatsApp Number {notifSettings.nb !== originalSettings.nb && <span className="text-orange-500 text-xs font-bold">(Unsaved)</span>}
+                        </label>
+                        <div className="relative">
+                            <Phone className={`absolute left-3 top-3 transition-colors ${hasUnsavedChanges ? 'text-orange-500' : 'text-gray-400'}`} size={18} />
+                            <input 
+                                type="text" 
+                                placeholder="Example: 947xxxxxxxx"
+                                value={notifSettings.nb}
+                                onChange={(e) => setNotifSettings({...notifSettings, nb: e.target.value})}
+                                className={`w-full pl-10 pr-4 py-3 rounded-xl border focus:ring-2 outline-none transition-all font-mono
+                                    ${notifSettings.nb !== originalSettings.nb 
+                                        ? 'border-orange-300 bg-orange-50 dark:bg-orange-900/10 focus:ring-orange-500' 
+                                        : 'border-gray-200 dark:border-gray-700 dark:bg-gray-900 focus:ring-green-500'}
+                                `}
+                            />
+                        </div>
+                        <p className="text-xs text-gray-400 mt-2 ml-1">Format: Country code without '+' (e.g., 94771234567)</p>
+                    </div>
+
+                    {/* Save Button (Dynamic Style) */}
+                    <button 
+                        onClick={handleSaveNotif}
+                        disabled={isNotifSaving || !hasUnsavedChanges} // වෙනස්කම් නැත්නම් Button එක Disable වෙනවා
+                        className={`w-full py-3 rounded-xl font-bold text-white shadow-lg transition-all flex justify-center items-center gap-2
+                            ${!hasUnsavedChanges 
+                                ? 'bg-gray-400 opacity-50 cursor-not-allowed' // වෙනස්කම් නැති විට
+                                : 'bg-orange-500 hover:bg-orange-600 hover:scale-[1.02] animate-pulse' // ✅ වෙනස්කම් ඇති විට (Glow වෙනවා)
+                            }
+                        `}
+                    >
+                        {isNotifSaving ? 'Saving...' : hasUnsavedChanges ? '⚠️ Save Changes Now' : 'Everything Saved'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
     const renderSecurity = () => (
         <div className="space-y-8 animate-fadeIn max-w-2xl mx-auto">
             <h2 className="text-3xl font-bold text-gray-800 dark:text-white mb-6">Security Settings</h2>
@@ -905,6 +1030,7 @@ export default function SmartAdminPanel() {
                         { id: 'edit', label: 'Edit Site', icon: Globe },
                         { id: 'messages', label: 'Messages', icon: MessageSquare, count: unreadMessagesCount },
                         { id: 'appearance', label: 'Appearance', icon: Sparkles },
+                        { id: 'notifications', label: 'Notifications', icon: Bell },
                         { id: 'security', label: 'Security', icon: Shield },
                     ].map((item) => (
                         <button 
@@ -940,6 +1066,7 @@ export default function SmartAdminPanel() {
                     {activeTab === 'edit' && renderEditSite()}
                     {activeTab === 'messages' && renderMessages()}
                     {activeTab === 'appearance' && renderAppearance()}
+                    {activeTab === 'notifications' && renderNotifications()}
                     {activeTab === 'security' && renderSecurity()}
                 </main>
             </div>

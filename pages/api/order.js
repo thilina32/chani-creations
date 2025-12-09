@@ -1,4 +1,6 @@
 import db from '@/lib/db'; // ඔබේ firebase db file එක
+import { sendOrderNotification } from '@/lib/sendNotification'; // ඔබේ firebase db file එක
+import { waitUntil } from '@vercel/functions';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -13,10 +15,6 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    // අලුත් Order එකට unique ID එකක් සහ timestamp එකක් හදමු
-    // Firebase push() භාවිතා කලොත් auto ID එකක් හැදෙනවා, 
-    // නැත්නම් Date.now() පාවිච්චි කරමු (සරලව)
-    
     // ක්‍රමය 1: Firebase Auto ID (Recommended)
     const ordersRef = db.ref('orders');
     const newOrderRef = ordersRef.push();
@@ -34,6 +32,26 @@ export default async function handler(req, res) {
 
     // Data Save කිරීම
     await newOrderRef.set(newOrder);
+    async function send(){
+      await sendOrderNotification({
+        text: `🔔 *New Order Received!*\n\n📦 *Item:* ${newOrder.itemTitle}\n📂 *Category:* ${newOrder.category}\n👤 *Customer:* ${newOrder.contact}\n📝 *Notes:* ${newOrder.notes}`,
+        img: "https://cdn-icons-png.flaticon.com/512/3500/3500833.png", // කැමති පින්තූරයක් දාන්න (හෝ item image එක)
+      })
+      await sendOrderNotification({
+        text: `🆔 *Order ID:* ${newOrder.id}`,
+        buttons: [
+            { 
+                url: 'https://chani-creations.vercel.app/admin', 
+                text: "Go to Dashboard" 
+            },
+            { 
+                copy: newOrder.id, 
+                text: "Copy Order ID" 
+            }
+        ]
+      })
+    }
+    waitUntil(send());
 
     // සාර්ථක වූ පසු ID එක යවන්න
     return res.status(200).json({ orderId: orderId, message: 'Order placed successfully' });
