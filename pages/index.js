@@ -416,9 +416,145 @@ const PortfolioSection = ({ isDarkMode }) => {
   );
 };
 
+// --- Promo Popup Component (Updated) ---
+const PromoPopup = () => {
+  const [showPopup, setShowPopup] = useState(false);
+  const [popupData, setPopupData] = useState(null);
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const router = useRouter();
 
+  // 1. API Call Simulation
+  useEffect(() => {
+    const fetchData = async () => {
+      const apiResponse = { 
+        visible: true, 
+        link: "https://i.ibb.co/xSJ2wFD6/Order-209.webp" 
+      };
 
+      setPopupData(apiResponse);
 
+      if (apiResponse.visible) {
+        setTimeout(() => setShowPopup(true), 500);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  // 2. Image Preloading Logic
+  useEffect(() => {
+    if (popupData?.link) {
+      const img = new Image();
+      img.src = popupData.link;
+      img.onload = () => {
+        setIsImageLoaded(true);
+      };
+    }
+  }, [popupData]);
+
+  const handleClick = () => {
+    setShowPopup(false);
+    router.push('/creations/1');
+  };
+
+  const handleClose = (e) => {
+    e.stopPropagation();
+    setShowPopup(false);
+  };
+
+  if (!showPopup || !popupData) return null;
+
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-[100005] flex items-center justify-center px-4">
+        {/* Backdrop */}
+        <div 
+          className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300"
+          onClick={handleClose}
+        />
+
+        {/* Popup Container */}
+        <div 
+          className="relative w-full max-w-[450px] cursor-pointer transform transition-all duration-500 animate-fade-in-up hover:scale-105 group"
+          onClick={handleClick}
+        >
+          {/* Close Button */}
+          <button 
+            onClick={handleClose}
+            className="absolute -top-3 -right-3 z-30 bg-white text-red-600 p-2 rounded-full shadow-lg border border-gray-200 hover:bg-red-600 hover:text-white transition-colors"
+          >
+            <X size={20} />
+          </button>
+
+          {/* --- Condition: Image Load වී ඇත්නම් --- */}
+          {isImageLoaded ? (
+            // 3. Image Loaded View with Seamless Button
+            <div className="relative flex flex-col rounded-2xl overflow-hidden bg-[#240046]">
+               
+               {/* Main Image */}
+               <img 
+                 src={popupData.link} 
+                 alt="Promo Offer" 
+                 className="w-full h-auto animate-fade-in relative z-10"
+               />
+
+               {/* Button Section (Blended with Shadow) */}
+               {/* z-20 මගින් මෙය image එකට උඩින් පෙන්වයි, shadow එක මගින් blend කරයි */}
+               <div className="relative z-20 pb-6 pt-2 -mt-4 bg-[#240046] flex justify-center shadow-[0_-30px_50px_20px_#240046]">
+                  
+                  {/* Glowing Background behind button */}
+                  <div className="absolute inset-0 bg-yellow-500/10 blur-xl"></div>
+                  
+                  {/* The Button (Continuous Animation) */}
+                  <button className="
+                      relative z-30
+                      bg-gradient-to-r from-yellow-300 via-yellow-500 to-yellow-600
+                      text-black font-black uppercase tracking-widest text-xl py-3 px-10 rounded-full
+                      shadow-[0_0_10px_rgba(250,204,21,0.5)] border-2 border-yellow-200
+                      flex items-center gap-3
+                      animate-[bounce_2s_infinite]
+                  ">
+                    <span className="drop-shadow-sm">SHOP NOW</span>
+                    <ArrowRight size={24} strokeWidth={3} />
+                  </button>
+               </div>
+            </div>
+          ) : (
+            // 4. Loading View (CSS Design)
+            <div className="relative w-full bg-gradient-to-br from-[#4a0e8f] via-[#6d1b9e] to-[#240046] 
+                            rounded-xl shadow-[0_0_50px_rgba(168,85,247,0.6)] p-1 overflow-hidden my-auto">
+              {/* (Loading design code same as before...) */}
+              <div className="absolute top-[-50px] left-[-50px] w-32 h-32 bg-purple-500 rounded-full blur-[60px] opacity-60" />
+              <div className="absolute bottom-[-50px] right-[-50px] w-32 h-32 bg-blue-500 rounded-full blur-[60px] opacity-60" />
+
+              <div className="relative z-10 flex flex-col items-center text-center p-8 border-[2px] border-white/10 rounded-[10px] bg-white/5 h-full min-h-[400px] justify-center">
+                <div className="absolute top-4 right-4">
+                    <span className="flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500"></span>
+                    </span>
+                </div>
+                <div className="bg-white/10 px-4 py-1 rounded-full border border-white/20 mb-4">
+                  <span className="text-white text-xs font-tracking-widest uppercase font-bold">Loading Offer...</span>
+                </div>
+                <h2 className="text-5xl font-extrabold text-white leading-tight drop-shadow-xl mb-1">WEB</h2>
+                <h2 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-yellow-500 mb-2">RELEASE SALE</h2>
+                <div className="my-4 transform -rotate-2">
+                  <span className="text-6xl font-black text-yellow-400 drop-shadow-md">35%</span>
+                  <span className="text-2xl font-bold text-white ml-2">OFF</span>
+                </div>
+                <div className="w-3/4 h-2 bg-white/10 rounded overflow-hidden mt-6">
+                    <div className="h-full bg-yellow-400/50 animate-pulse w-full"></div>
+                </div>
+              </div>
+            </div>
+          )}
+          
+        </div>
+      </div>
+    </Portal>
+  );
+};
 const TopAlert = ({ isOpen, onClose, title, message, type = 'success' }) => {
   if (!isOpen) return null;
 
@@ -569,7 +705,7 @@ const App = () => {
           <ReviewsSection isDarkMode={isDarkMode} />
           <ContactSection isDarkMode={isDarkMode} />
           <Footer isDarkMode={isDarkMode} />
-          
+          <PromoPopup/>
         </div>
 
         {/* Global Lightbox */}
