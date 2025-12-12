@@ -431,7 +431,9 @@ const PromoPopup = () => {
           throw new Error('Network response was not ok');
         }
         const data = await response.json();
-        setPopupData(data);
+        if(data.visible){
+          setPopupData(data);
+        }
       } catch (error) {
         console.error("Error fetching popup data:", error);
       }
