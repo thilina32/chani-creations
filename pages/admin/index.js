@@ -5,7 +5,7 @@ import {
     LayoutDashboard, ShoppingCart, Palette, Menu, X, Trash2, CheckCircle, Eye,
     Plus, Edit3, Server, Users, Activity, ArrowLeft, MessageSquare, Globe, Sparkles,
     Image as ImageIcon, Star, Phone, Lock, Wifi, WifiOff, Bell, Monitor, Snowflake, Flame, Shield, Key,
-    ArrowUp, ArrowDown // Added Reorder Icons
+    ArrowUp, ArrowDown ,ExternalLink, Save, MousePointerClick, Type // Added Reorder Icons
 } from 'lucide-react';
 import SEOHeader from '@/components/SEOHeader';
 
@@ -56,6 +56,8 @@ export default function SmartAdminPanel() {
     const [portfolio, setPortfolio] = useState([]);
     const [messages, setMessages] = useState([]);
     const [visits, setVisits] = useState(0);
+    // --- NEW: Popup State ---
+    const [popupData, setPopupData] = useState({ visible: false, link: '', actionUrl: '', btnText: '' });
 
     // --- Notification State ---
     const [notification, setNotification] = useState(null);
@@ -235,8 +237,14 @@ export default function SmartAdminPanel() {
             setVisits(snap.val() || 0);
         });
 
+        const popupRef = ref(db, 'popup');
+        const unsubPopup = onValue(popupRef, (snap) => {
+            if (snap.val()) {
+                setPopupData(snap.val());
+            }
+        });
         return () => {
-            unsubOrders(); unsubMsg(); unsubReview(); unsubBanner(); unsubPort(); unsubCat(); unsubVisit();
+            unsubOrders(); unsubMsg(); unsubReview(); unsubBanner(); unsubPort(); unsubCat(); unsubVisit(); unsubPopup();
         };
     }, []);
 
@@ -454,6 +462,30 @@ export default function SmartAdminPanel() {
             setNotification({ type: 'msg', text: newState.on ? 'Notifications Enabled ✅' : 'Notifications Disabled 🔕' });
         } catch (error) {
             console.error(error);
+        }
+    };
+    // --- NEW: Popup Update Function ---
+    const updatePopup = async (key, value) => {
+        try {
+            // Update Local State Immediately
+            const newPopupData = { ...popupData, [key]: value };
+            setPopupData(newPopupData);
+
+            // Update Database
+            await update(ref(db, 'popup'), newPopupData);
+            
+            if(key === 'visible') {
+                setNotification({ type: 'msg', text: value ? 'Popup Enabled ✅' : 'Popup Disabled 🔕' });
+            } else if (key === 'link') {
+                setNotification({ type: 'msg', text: 'Popup Image Link Saved! 💾' });
+            } else if (key === 'actionUrl') {
+                setNotification({ type: 'msg', text: 'Redirect URL Saved! 🔗' });
+            }else if (key === 'btnText') {
+                setNotification({ type: 'msg', text: 'Button Text Updated! 🔤' });
+            }
+        } catch (error) {
+            console.error("Popup update error:", error);
+            alert("Failed to update popup settings");
         }
     };
     // --- RENDERERS ---
@@ -675,7 +707,119 @@ export default function SmartAdminPanel() {
     const renderEditSite = () => (
         <div className="space-y-12 animate-fadeIn">
             <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Edit Site Content</h2>
-            
+            {/* --- NEW: Popup Management Section (Added to Top) --- */}
+            <section className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-purple-100 dark:border-gray-700 relative overflow-hidden">
+                 <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                 
+                 <div className="flex flex-col md:flex-row justify-between items-start gap-6 relative z-10">
+                    <div className="md:w-1/3">
+                        <h3 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                            <ExternalLink className="text-purple-500" /> Site Popup Ad
+                        </h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            Customize the promotional popup, including the image, button text, and destination link.
+                        </p>
+                        
+                        {/* Visibility Toggle */}
+                        <div className="flex items-center gap-3 mt-4 bg-gray-50 dark:bg-gray-900/50 p-3 rounded-lg w-fit border border-gray-100 dark:border-gray-700">
+                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Status:</span>
+                            <button 
+                                onClick={() => updatePopup('visible', !popupData.visible)}
+                                className={`w-12 h-6 rounded-full transition-all relative shadow-inner ${popupData.visible ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+                            >
+                                <div className={`w-4 h-4 bg-white rounded-full absolute top-1 shadow-md transition-all ${popupData.visible ? 'left-7' : 'left-1'}`} />
+                            </button>
+                            <span className={`text-xs font-bold ${popupData.visible ? 'text-green-600' : 'text-gray-400'}`}>{popupData.visible ? 'ACTIVE' : 'INACTIVE'}</span>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 w-full space-y-4 bg-gray-50 dark:bg-gray-900/50 p-5 rounded-xl border border-gray-100 dark:border-gray-700">
+                        
+                        {/* 1. Image Link Input */}
+                        <div>
+                            <label className="text-xs font-bold text-gray-500 uppercase mb-1 ml-1 flex items-center gap-1"><ImageIcon size={12}/> Popup Image URL</label>
+                            <div className="flex gap-2">
+                                <input 
+                                    type="text" 
+                                    value={popupData.link || ''}
+                                    onChange={(e) => setPopupData({...popupData, link: e.target.value})}
+                                    placeholder="https://image-url.com/popup.jpg"
+                                    className="flex-1 px-4 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                                />
+                                <button 
+                                    onClick={() => updatePopup('link', popupData.link)}
+                                    className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md active:scale-95"
+                                >
+                                    <Save size={16} />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* 2. Button Text Input - NEW */}
+                            <div>
+                                <label className="text-xs font-bold text-gray-500 uppercase mb-1 ml-1 flex items-center gap-1"><Type size={12}/> Button Text</label>
+                                <div className="flex gap-2">
+                                    <input 
+                                        type="text" 
+                                        value={popupData.btnText || ''}
+                                        onChange={(e) => setPopupData({...popupData, btnText: e.target.value})}
+                                        placeholder="Order Now"
+                                        className="flex-1 px-4 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    />
+                                    <button 
+                                        onClick={() => updatePopup('btnText', popupData.btnText)}
+                                        className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md active:scale-95"
+                                    >
+                                        <Save size={16} />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* 3. Action URL Input */}
+                            <div>
+                                <label className="text-xs font-bold text-gray-500 uppercase mb-1 ml-1 flex items-center gap-1"><MousePointerClick size={12}/> Redirect Link</label>
+                                <div className="flex gap-2">
+                                    <input 
+                                        type="text" 
+                                        value={popupData.actionUrl || ''}
+                                        onChange={(e) => setPopupData({...popupData, actionUrl: e.target.value})}
+                                        placeholder="https://myshop.com"
+                                        className="flex-1 px-4 py-2 text-sm rounded-lg border border-gray-200 dark:border-gray-600 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    />
+                                    <button 
+                                        onClick={() => updatePopup('actionUrl', popupData.actionUrl)}
+                                        className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-md active:scale-95"
+                                    >
+                                        <Save size={16} />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                 </div>
+
+                 {/* Image Preview with Button */}
+                 {popupData.link && (
+                    <div className="mt-6 flex flex-col items-center">
+                        <span className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Live Preview:</span>
+                        <div className="relative group max-w-sm rounded-lg overflow-hidden border-4 border-gray-100 dark:border-gray-700 shadow-xl">
+                            <img src={popupData.link} alt="Popup Preview" className="w-full h-auto object-cover" onError={(e) => e.target.style.display = 'none'} />
+                            
+                            {/* Button Overlay Preview */}
+                            <div className="absolute bottom-4 left-0 right-0 flex justify-center p-2">
+                                <a 
+                                    href={popupData.actionUrl || '#'} 
+                                    className="bg-white text-black font-bold py-2 px-6 rounded-full shadow-lg hover:scale-105 transition-transform text-sm"
+                                    onClick={(e) => e.preventDefault()}
+                                >
+                                    {popupData.btnText || 'Click Here'}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                 )}
+            </section>
             {/* Banners */}
             <section>
                 <div className="flex justify-between items-center mb-6 border-b dark:border-gray-700 pb-4">
