@@ -49,6 +49,7 @@ export default function SmartAdminPanel() {
 
     // --- Data States ---
     const [orders, setOrders] = useState([]);
+    const [requests, setRequests] = useState([]);
     const [completedOrders, setCompletedOrders] = useState([]);
     const [creations, setCreations] = useState([]);
     const [banners, setBanners] = useState([]);
@@ -144,16 +145,24 @@ export default function SmartAdminPanel() {
             const data = snapshot.val();
             const loadedOrders = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
             
-            const active = loadedOrders.filter(o => o.status !== 'completed');
-            const completed = loadedOrders.filter(o => o.status === 'completed');
+            // 1. Requests (Database status: 'pending' or undefined) - අලුත් ඉල්ලීම්
+            const reqList = loadedOrders.filter(o => !o.status || o.status === 'pending');
+            
+            // 2. Active/Paid Orders (Database status: 'processing') - සල්ලි ගෙවලා හදන්න ගත්ත ඒවා
+            const activeList = loadedOrders.filter(o => o.status === 'processing');
 
-            if (!isFirstLoad.current.orders && active.length > orders.length) {
-                setNotification({ type: 'order', text: '🔥 New Order Received!' });
+            // 3. Completed Orders (Database status: 'completed') - ඉවර කරපු ඒවා
+            const completedList = loadedOrders.filter(o => o.status === 'completed');
+
+            // Notification Logic (Only for new requests)
+            if (!isFirstLoad.current.orders && reqList.length > requests.length) {
+                setNotification({ type: 'order', text: '🔥 New Order Request Received!' });
                 playNotificationSound();
             }
             
-            setOrders(active);
-            setCompletedOrders(completed);
+            setRequests(reqList);
+            setOrders(activeList);
+            setCompletedOrders(completedList);
             isFirstLoad.current.orders = false;
         });
 
@@ -305,12 +314,28 @@ export default function SmartAdminPanel() {
         const { type, id } = confirmAction;
 
         try {
-            if (type === 'delete_order' || type === 'delete_completed_order') {
+            if (type === 'delete_order' || type === 'delete_completed_order' || type === 'delete_request') {
                 await remove(ref(db, `orders/${id}`));
                 setSelectedOrder(null);
-            } else if (type === 'complete_order') {
-                await update(ref(db, `orders/${id}`), { status: 'completed' });
+            
+            } else if (type === 'approve_order') { 
+                // Requests -> Active List (Paid) එකට දාන තැන (New Status: processing)
+                await update(ref(db, `orders/${id}`), { 
+                    status: 'processing',
+                    paidAt: Date.now() 
+                });
+                setNotification({ type: 'msg', text: 'Order Moved to Active List! ✅' });
                 setSelectedOrder(null);
+
+            }else if (type === 'complete_order') {
+                await update(ref(db, `orders/${id}`), { 
+                    status: 'completed',
+                    completedAt: Date.now()
+                });
+                setNotification({ type: 'msg', text: 'Order Completed! 🎉' });
+                setSelectedOrder(null);
+
+            // --- OTHER DELETIONS (Messages, Banners, etc.) ---
             } else if (type === 'delete_message') {
                 await remove(ref(db, `msg/${id}`));
                 setSelectedMessage(null);
@@ -543,69 +568,147 @@ export default function SmartAdminPanel() {
         </div>
     );
 
-    const renderOrders = () => (
-        <div className="space-y-8 animate-fadeIn">
-            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Order Management</h2>
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-                <div className="p-6 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                    <h3 className="text-xl font-semibold text-orange-600 flex items-center gap-2">
-                        {orders.length > 0 && <div className="w-2 h-2 rounded-full bg-orange-500 animate-ping"></div>}
-                        Pending Orders ({orders.length})
-                    </h3>
-                </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-sm uppercase">
-                            <tr><th className="p-4">Item</th><th className="p-4">Customer</th><th className="p-4">Date & Time</th><th className="p-4 text-center">Actions</th></tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                            {orders.map((order) => (
-                                <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                                    <td className="p-4">
-                                        <p className="font-bold text-gray-800 dark:text-white">{order.itemTitle}</p>
-                                        <p className="text-xs text-gray-500">{order.category}</p>
-                                    </td>
-                                    <td className="p-4">
-                                        <p className="text-sm font-medium dark:text-gray-200">{order.contact}</p>
-                                    </td>
-                                    <td className="p-4">
-                                        <div className="flex flex-col text-xs text-gray-500 dark:text-gray-400">
-                                            <span className="font-bold">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}</span>
-                                            <span>{order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : 'N/A'}</span>
-                                        </div>
-                                    </td>
-                                    <td className="p-4 flex justify-center gap-3">
-                                        <button onClick={() => setSelectedOrder(order)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-full"><Eye size={20} /></button>
-                                        <button onClick={() => handleDelete('complete_order', order.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-full"><CheckCircle size={20} /></button>
-                                        <button onClick={() => handleDelete('delete_order', order.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full"><Trash2 size={20} /></button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    const renderOrders = () => {
+        // Date formatting helper
+        const formatDate = (timestamp) => {
+            if (!timestamp) return '-';
+            return new Date(timestamp).toLocaleDateString() + ' ' + new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        };
 
-            {/* Completed Orders */}
-             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 opacity-90">
-                <h3 className="text-xl font-semibold text-green-600 mb-4">Completed History</h3>
-                {completedOrders.length > 0 ? (
-                    <div className="grid gap-2 max-h-60 overflow-y-auto">
-                        {completedOrders.map(o => (
-                            <div key={o.id} className="p-3 bg-green-50 dark:bg-green-900/20 rounded flex justify-between items-center">
-                                <div>
-                                    <span className="dark:text-gray-300 font-medium">{o.itemTitle}</span>
-                                    <span className="text-xs text-gray-500 ml-2">({o.contact})</span>
-                                </div>
-                                <button onClick={() => handleDelete('delete_completed_order', o.id)} className="text-gray-400 hover:text-red-500"><Trash2 size={16} /></button>
-                            </div>
-                        ))}
+        return (
+            <div className="space-y-8 animate-fadeIn">
+                <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Order Management</h2>
+
+                {/* 1. NEW ORDER REQUESTS (Pending) */}
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-orange-200 dark:border-orange-900 overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 dark:border-gray-700 bg-orange-50 dark:bg-orange-900/20">
+                        <h3 className="text-xl font-semibold text-orange-600 flex items-center gap-2">
+                            {requests.length > 0 && <div className="w-2 h-2 rounded-full bg-orange-500 animate-ping"></div>}
+                            New Requests ({requests.length})
+                        </h3>
                     </div>
-                ) : <p className="text-gray-400 text-sm">No completed orders.</p>}
-            </div>
-        </div>
-    );
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-sm uppercase">
+                                <tr><th className="p-4">Item</th><th className="p-4">Customer</th><th className="p-4">Request Date</th><th className="p-4 text-center">Actions</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                                {requests.map((order) => (
+                                    <tr key={order.id} className="hover:bg-orange-50/50 dark:hover:bg-gray-700/50 transition-colors">
+                                        <td className="p-4">
+                                            <p className="font-bold text-gray-800 dark:text-white">{order.itemTitle}</p>
+                                            <span className="text-[10px] bg-gray-200 dark:bg-gray-600 px-2 py-0.5 rounded text-gray-600 dark:text-gray-300">{order.category}</span>
+                                        </td>
+                                        <td className="p-4">
+                                            <p className="text-sm font-medium dark:text-gray-200">{order.contact}</p>
+                                        </td>
+                                        <td className="p-4 text-xs text-gray-500">
+                                            {formatDate(order.createdAt)}
+                                        </td>
+                                        <td className="p-4 flex justify-center gap-2">
+                                            <button onClick={() => setSelectedOrder(order)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-full" title="View"><Eye size={18} /></button>
+                                            <button onClick={() => handleDelete('approve_order', order.id)} className="px-3 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 shadow-md flex items-center gap-1">
+                                                Select <ArrowDown size={14} />
+                                            </button>
+                                            <button onClick={() => handleDelete('delete_request', order.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full" title="Delete"><Trash2 size={18} /></button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {requests.length === 0 && <tr><td colSpan="4" className="p-8 text-center text-gray-400">No new requests.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
 
+                {/* 2. ACTIVE PAID ORDERS (Processing) */}
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-blue-200 dark:border-blue-900 overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
+                        <h3 className="text-xl font-semibold text-blue-600 flex items-center gap-2">
+                            <Activity size={20} /> Active Paid List ({orders.length})
+                        </h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-sm uppercase">
+                                <tr>
+                                    <th className="p-4">Item</th>
+                                    <th className="p-4">Customer</th>
+                                    <th className="p-4">Paid Date</th>
+                                    <th className="p-4 text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                                {orders.map((order) => (
+                                    <tr key={order.id} className="hover:bg-blue-50/50 dark:hover:bg-gray-700/50 transition-colors">
+                                        <td className="p-4">
+                                            <p className="font-bold text-gray-800 dark:text-white">{order.itemTitle}</p>
+                                        </td>
+                                        <td className="p-4">
+                                            <p className="text-sm dark:text-gray-200">{order.contact}</p>
+                                        </td>
+                                        <td className="p-4">
+                                            <div className="flex flex-col">
+                                                <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded w-fit mb-1">Processing</span>
+                                                <span className="text-xs text-gray-500 font-mono">
+                                                    {order.paidAt ? formatDate(order.paidAt) : 'Manual Add'}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="p-4 flex justify-center gap-3">
+                                            <button onClick={() => setSelectedOrder(order)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-full"><Eye size={20} /></button>
+                                            <button onClick={() => handleDelete('complete_order', order.id)} className="p-2 text-green-500 hover:bg-green-50 rounded-full" title="Mark as Completed"><CheckCircle size={20} /></button>
+                                            <button onClick={() => handleDelete('delete_order', order.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full"><Trash2 size={20} /></button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {orders.length === 0 && <tr><td colSpan="4" className="p-8 text-center text-gray-400">No active orders.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {/* 3. COMPLETED HISTORY */}
+                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 opacity-90">
+                    <h3 className="text-xl font-semibold text-green-600 mb-4">Completed History</h3>
+                    {completedOrders.length > 0 ? (
+                        <div className="grid gap-3 max-h-[500px] overflow-y-auto pr-2">
+                            {completedOrders.map(o => (
+                                <div key={o.id} className="p-4 bg-green-50 dark:bg-green-900/20 rounded-xl border border-green-100 dark:border-green-900/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    
+                                    {/* Order Info */}
+                                    <div className="flex-1">
+                                        <h4 className="dark:text-gray-200 font-bold">{o.itemTitle}</h4>
+                                        <p className="text-sm text-gray-500">{o.contact}</p>
+                                    </div>
+
+                                    {/* Dates Grid */}
+                                    <div className="flex gap-4 text-[10px] sm:text-xs text-gray-500 bg-white dark:bg-gray-800 p-2 rounded-lg border dark:border-gray-700">
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-gray-400 uppercase">Requested</span>
+                                            <span className="font-mono">{formatDate(o.createdAt)}</span>
+                                        </div>
+                                        <div className="w-px bg-gray-200 dark:bg-gray-600"></div>
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-blue-500 uppercase">Paid</span>
+                                            <span className="font-mono">{formatDate(o.paidAt)}</span>
+                                        </div>
+                                        <div className="w-px bg-gray-200 dark:bg-gray-600"></div>
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-green-500 uppercase">Completed</span>
+                                            <span className="font-mono">{formatDate(o.completedAt)}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Actions */}
+                                    <button onClick={() => handleDelete('delete_completed_order', o.id)} className="text-gray-400 hover:text-red-500 p-2"><Trash2 size={18} /></button>
+                                </div>
+                            ))}
+                        </div>
+                    ) : <p className="text-gray-400 text-sm">No completed orders.</p>}
+                </div>
+            </div>
+        );
+    };
     const renderMessages = () => (
         <div className="space-y-6 animate-fadeIn">
             <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Inbox ({unreadMessagesCount} New)</h2>
